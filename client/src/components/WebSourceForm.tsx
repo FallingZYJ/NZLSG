@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import PinpointInput from "./PinpointInput";
+import { ReferenceType } from "@shared/schema";
 
 interface WebSourceFormProps {
   data: any;
@@ -95,6 +97,14 @@ export default function WebSourceForm({ data, onChange }: WebSourceFormProps) {
           />
           <p className="text-xs text-secondary mt-1">Leave blank to use today's date</p>
         </div>
+      </div>
+      
+      <div className="mt-4">
+        <PinpointInput
+          referenceType={ReferenceType.WEB}
+          value={metadata.pinpoint || ""}
+          onChange={(value) => handleChange("pinpoint", value)}
+        />
       </div>
     </div>
   );

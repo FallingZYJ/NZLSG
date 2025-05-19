@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import PinpointInput from "./PinpointInput";
+import { ReferenceType } from "@shared/schema";
 
 interface BookFormProps {
   data: any;
@@ -112,6 +114,14 @@ export default function BookForm({ data, onChange }: BookFormProps) {
             onChange={(e) => handleChange("page", e.target.value)}
           />
         </div>
+      </div>
+      
+      <div className="mt-4">
+        <PinpointInput
+          referenceType={ReferenceType.BOOK}
+          value={metadata.pinpoint || ""}
+          onChange={(value) => handleChange("pinpoint", value)}
+        />
       </div>
     </div>
   );

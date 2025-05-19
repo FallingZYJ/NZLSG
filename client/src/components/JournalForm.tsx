@@ -114,6 +114,14 @@ export default function JournalForm({ data, onChange }: JournalFormProps) {
           />
         </div>
       </div>
+      
+      <div className="mt-4">
+        <PinpointInput
+          referenceType={ReferenceType.JOURNAL}
+          value={metadata.pinpoint || ""}
+          onChange={(value) => handleChange("pinpoint", value)}
+        />
+      </div>
     </div>
   );
 }
