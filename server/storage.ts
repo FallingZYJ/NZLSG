@@ -47,17 +47,30 @@ export class DatabaseStorage implements IStorage {
 
   // Reference methods
   async getAllReferences(userId?: string): Promise<Reference[]> {
-    if (userId) {
-      return await db.select()
-        .from(references)
-        .where(eq(references.userId, userId))
-        .orderBy(desc(references.createdAt));
-    }
-    return await db.select().from(references).orderBy(desc(references.createdAt));
+    // Only select columns that exist in the current database
+    return await db.select({
+      id: references.id,
+      type: references.type,
+      title: references.title,
+      formattedCitation: references.formattedCitation,
+      sourceUrl: references.sourceUrl,
+      notes: references.notes,
+      metadata: references.metadata,
+      createdAt: references.createdAt
+    }).from(references).orderBy(desc(references.createdAt));
   }
 
   async getReference(id: number): Promise<Reference | undefined> {
-    const [reference] = await db.select().from(references).where(eq(references.id, id));
+    const [reference] = await db.select({
+      id: references.id,
+      type: references.type,
+      title: references.title,
+      formattedCitation: references.formattedCitation,
+      sourceUrl: references.sourceUrl,
+      notes: references.notes,
+      metadata: references.metadata,
+      createdAt: references.createdAt
+    }).from(references).where(eq(references.id, id));
     return reference || undefined;
   }
 

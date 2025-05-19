@@ -120,7 +120,7 @@ export const legislationSchema = z.object({
     name: z.string().min(1, "Name is required"),
     year: z.string().min(4, "Valid year is required"),
     section: z.string().optional(),
-    jurisdiction: z.string().default("UK"),
+    jurisdiction: z.string().default("NZ"),
   }),
 });
 
