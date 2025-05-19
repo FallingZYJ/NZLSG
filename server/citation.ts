@@ -6,6 +6,7 @@ import {
   WebSourceReference,
   ReferenceType,
 } from "@shared/schema";
+import { abbreviateTitle } from "./abbreviations";
 
 /**
  * Format a citation based on the reference type and metadata
@@ -42,13 +43,23 @@ function formatCaseCitation(reference: CaseReference): string {
     return "";
   }
   
-  let citation = `${metadata.caseName} [${metadata.year}] ${metadata.court} ${metadata.caseNumber}`;
+  // Format court abbreviation using the abbreviation function
+  const courtAbbr = abbreviateTitle(metadata.court, 'court');
+  
+  let citation = `${metadata.caseName} [${metadata.year}] ${courtAbbr} ${metadata.caseNumber}`;
   
   if (metadata.reportSeries && metadata.volumePage) {
-    citation += `, [${metadata.year}] ${metadata.volumePage}.`;
-  } else {
-    citation += ".";
+    // Get report series abbreviation
+    const reportAbbr = abbreviateTitle(metadata.reportSeries, 'report');
+    citation += `, [${metadata.year}] ${reportAbbr} ${metadata.volumePage}`;
   }
+  
+  // Add pinpoint reference if available
+  if (metadata.pinpoint) {
+    citation += ` at ${metadata.pinpoint}`;
+  }
+  
+  citation += ".";
   
   return citation;
 }
@@ -65,8 +76,19 @@ function formatLegislationCitation(reference: LegislationReference): string {
   
   let citation = `${metadata.name} ${metadata.year}`;
   
+  // Add jurisdiction if it's not NZ
+  if (metadata.jurisdiction && metadata.jurisdiction !== "NZ") {
+    citation += ` (${metadata.jurisdiction})`;
+  }
+  
+  // Add section reference
   if (metadata.section) {
     citation += `, ${metadata.section}`;
+  }
+  
+  // Add pinpoint reference if available and different from section
+  if (metadata.pinpoint && metadata.pinpoint !== metadata.section) {
+    citation += `, ${metadata.pinpoint}`;
   }
   
   citation += ".";
@@ -84,13 +106,16 @@ function formatJournalCitation(reference: JournalReference): string {
     return "";
   }
   
+  // Abbreviate journal name using the abbreviation function
+  const journalAbbr = abbreviateTitle(metadata.journalName, 'journal');
+  
   let citation = `${metadata.author} "${metadata.articleTitle}" (${metadata.year})`;
   
   if (metadata.volume) {
     citation += ` ${metadata.volume}`;
   }
   
-  citation += ` ${metadata.journalName}`;
+  citation += ` ${journalAbbr}`;
   
   if (metadata.startPage) {
     citation += ` ${metadata.startPage}`;
@@ -98,6 +123,11 @@ function formatJournalCitation(reference: JournalReference): string {
     if (metadata.endPage) {
       citation += `-${metadata.endPage}`;
     }
+  }
+  
+  // Add pinpoint reference if available and different from start page
+  if (metadata.pinpoint && metadata.pinpoint !== metadata.startPage) {
+    citation += ` at ${metadata.pinpoint}`;
   }
   
   citation += ".";
@@ -125,7 +155,10 @@ function formatBookCitation(reference: BookReference): string {
   
   citation += ` ${metadata.publisher}, ${metadata.city}, ${metadata.year})`;
   
-  if (metadata.page) {
+  // Use pinpoint reference if available, otherwise fall back to page
+  if (metadata.pinpoint) {
+    citation += ` at ${metadata.pinpoint}`;
+  } else if (metadata.page) {
     citation += ` at ${metadata.page}`;
   }
   

@@ -122,6 +122,7 @@ export const legislationSchema = z.object({
     year: z.string().min(4, "Valid year is required"),
     section: z.string().optional(),
     jurisdiction: z.string().default("NZ"),
+    pinpoint: z.string().optional(), // For specific clause, subsection or paragraph references
   }),
 });
 
@@ -138,6 +139,7 @@ export const journalSchema = z.object({
     issue: z.string().optional(),
     startPage: z.string().optional(),
     endPage: z.string().optional(),
+    pinpoint: z.string().optional(), // For specific page references
   }),
 });
 
@@ -153,6 +155,7 @@ export const bookSchema = z.object({
     city: z.string().min(1, "City is required"),
     year: z.string().min(4, "Valid year is required"),
     page: z.string().optional(),
+    pinpoint: z.string().optional(), // For specific page/paragraph references
   }),
 });
 
@@ -166,6 +169,7 @@ export const webSourceSchema = z.object({
     website: z.string().min(1, "Website is required"),
     date: z.string().optional(),
     accessDate: z.string().optional(),
+    pinpoint: z.string().optional(), // For specific paragraph/section references
   }),
 });
 
