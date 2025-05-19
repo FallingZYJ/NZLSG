@@ -13,6 +13,7 @@ import {
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { formatCitation as formatCitationFromModule } from "./citation";
+import { validateReference, identifyCommonErrors } from "./citation-errors";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // API routes prefix
@@ -227,6 +228,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(404).json({ message: "Document not found" });
     }
     res.status(204).send();
+  }));
+
+  // POST /api/check-citation - Check a citation for errors
+  app.post(`${apiPrefix}/check-citation`, handleErrors(async (req, res) => {
+    const { referenceType, citation, metadata } = req.body;
+    
+    if (!referenceType || !citation) {
+      return res.status(400).json({ 
+        message: "Reference type and citation are required"
+      });
+    }
+    
+    // First validate the metadata fields
+    const validationResult = validateReference(referenceType, metadata);
+    
+    // Then check the citation format for common errors
+    const citationErrors = identifyCommonErrors(referenceType, citation);
+    
+    // Return validation results and citation format errors
+    res.json({
+      success: validationResult.success && citationErrors.length === 0,
+      validationErrors: !validationResult.success ? validationResult.errors : {},
+      citationErrors
+    });
   }));
 
   // GET /api/stats - Get statistics
