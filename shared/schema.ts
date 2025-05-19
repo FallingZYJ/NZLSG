@@ -1,21 +1,64 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, varchar, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// User model (kept from original)
+// Session storage table for authentication
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: json("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  }
+);
+
+// Enum for subscription types
+export const subscriptionTypeEnum = pgEnum('subscription_type', ['monthly', 'annual', 'student']);
+
+// User model with subscription data
 export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  id: varchar("id").primaryKey(),
+  email: text("email").unique(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  profileImageUrl: text("profile_image_url"),
+  // Trial data
+  trialStartDate: timestamp("trial_start_date"),
+  trialDaysLeft: integer("trial_days_left"), // Default 20 days
+  // Subscription information
+  subscription: subscriptionTypeEnum("subscription"),
+  subscriptionExpiryDate: timestamp("subscription_expiry_date"),
+  isStudent: boolean("is_student").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const upsertUserSchema = createInsertSchema(users).omit({
+  createdAt: true,
+  updatedAt: true
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+// Document model for direct document creation
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertDocumentSchema = createInsertSchema(documents).pick({
+  userId: true,
+  title: true,
+  content: true,
+});
+
+export type InsertDocument = z.infer<typeof insertDocumentSchema>;
+export type Document = typeof documents.$inferSelect;
 
 // Reference Types
 export const ReferenceType = {
@@ -31,6 +74,7 @@ export type ReferenceTypeValue = typeof ReferenceType[keyof typeof ReferenceType
 // References model
 export const references = pgTable("references", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
   type: text("type").notNull(),
   title: text("title").notNull(),
   formattedCitation: text("formatted_citation").notNull(),
@@ -38,6 +82,7 @@ export const references = pgTable("references", {
   notes: text("notes"),
   metadata: json("metadata").notNull(), // Store type-specific fields
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const baseReferenceSchema = {
@@ -75,7 +120,7 @@ export const legislationSchema = z.object({
     name: z.string().min(1, "Name is required"),
     year: z.string().min(4, "Valid year is required"),
     section: z.string().optional(),
-    jurisdiction: z.string().optional(),
+    jurisdiction: z.string().default("UK"),
   }),
 });
 

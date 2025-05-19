@@ -1,42 +1,58 @@
-import { users, type User, type InsertUser, references, type Reference, type InsertReference } from "@shared/schema";
+import { users, type User, type UpsertUser, references, type Reference, type InsertReference, documents, type Document, type InsertDocument } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 import { formatCitation } from "./citation";
 
 export interface IStorage {
-  // User methods (from original file)
-  getUser(id: number): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // User methods
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
   
   // Reference methods
-  getAllReferences(): Promise<Reference[]>;
+  getAllReferences(userId?: string): Promise<Reference[]>;
   getReference(id: number): Promise<Reference | undefined>;
   createReference(reference: InsertReference): Promise<Reference>;
   updateReference(id: number, reference: InsertReference): Promise<Reference | undefined>;
   deleteReference(id: number): Promise<boolean>;
+  
+  // Document methods
+  getAllDocuments(userId: string): Promise<Document[]>;
+  getDocument(id: number): Promise<Document | undefined>;
+  createDocument(document: InsertDocument): Promise<Document>;
+  updateDocument(id: number, document: Partial<InsertDocument>): Promise<Document | undefined>;
+  deleteDocument(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getUser(id: number): Promise<User | undefined> {
+  // User methods
+  async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user || undefined;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async upsertUser(userData: UpsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
-      .values(insertUser)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
       .returning();
     return user;
   }
 
-  async getAllReferences(): Promise<Reference[]> {
+  // Reference methods
+  async getAllReferences(userId?: string): Promise<Reference[]> {
+    if (userId) {
+      return await db.select()
+        .from(references)
+        .where(eq(references.userId, userId))
+        .orderBy(desc(references.createdAt));
+    }
     return await db.select().from(references).orderBy(desc(references.createdAt));
   }
 
@@ -60,7 +76,8 @@ export class DatabaseStorage implements IStorage {
         ...insertReference,
         formattedCitation,
         sourceUrl: insertReference.sourceUrl || null,
-        notes: insertReference.notes || null
+        notes: insertReference.notes || null,
+        updatedAt: new Date(),
       })
       .returning();
     
@@ -85,7 +102,8 @@ export class DatabaseStorage implements IStorage {
         ...updateReference,
         formattedCitation,
         sourceUrl: updateReference.sourceUrl || null,
-        notes: updateReference.notes || null
+        notes: updateReference.notes || null,
+        updatedAt: new Date(),
       })
       .where(eq(references.id, id))
       .returning();
@@ -98,6 +116,57 @@ export class DatabaseStorage implements IStorage {
       .delete(references)
       .where(eq(references.id, id))
       .returning({ id: references.id });
+    
+    return result.length > 0;
+  }
+
+  // Document methods
+  async getAllDocuments(userId: string): Promise<Document[]> {
+    return await db.select()
+      .from(documents)
+      .where(eq(documents.userId, userId))
+      .orderBy(desc(documents.updatedAt));
+  }
+
+  async getDocument(id: number): Promise<Document | undefined> {
+    const [document] = await db.select().from(documents).where(eq(documents.id, id));
+    return document || undefined;
+  }
+
+  async createDocument(insertDocument: InsertDocument): Promise<Document> {
+    const [document] = await db
+      .insert(documents)
+      .values({
+        ...insertDocument,
+      })
+      .returning();
+    
+    return document;
+  }
+
+  async updateDocument(id: number, updateDocument: Partial<InsertDocument>): Promise<Document | undefined> {
+    const existing = await this.getDocument(id);
+    if (!existing) {
+      return undefined;
+    }
+    
+    const [updated] = await db
+      .update(documents)
+      .set({
+        ...updateDocument,
+        updatedAt: new Date(),
+      })
+      .where(eq(documents.id, id))
+      .returning();
+    
+    return updated;
+  }
+
+  async deleteDocument(id: number): Promise<boolean> {
+    const result = await db
+      .delete(documents)
+      .where(eq(documents.id, id))
+      .returning({ id: documents.id });
     
     return result.length > 0;
   }
