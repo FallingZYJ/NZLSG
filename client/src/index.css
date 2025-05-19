@@ -1,0 +1,145 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 0 0% 100%;
+  --foreground: 220 14% 25%;
+  --muted: 60 4.8% 95.9%;
+  --muted-foreground: 25 5.3% 44.7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 20 14.3% 4.1%;
+  --card: 0 0% 100%;
+  --card-foreground: 20 14.3% 4.1%;
+  --border: 20 5.9% 90%;
+  --input: 20 5.9% 90%;
+  --primary: 220 23% 25%;
+  --primary-foreground: 211 100% 99%;
+  --secondary: 215 15% 29%;
+  --secondary-foreground: 0 0% 98%;
+  --accent: 210 90% 53%;
+  --accent-foreground: 211 100% 99%;
+  --success: 142 69% 42%;
+  --success-foreground: 60 9.1% 97.8%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 60 9.1% 97.8%;
+  --ring: 20 14.3% 4.1%;
+  --radius: 0.5rem;
+  --neutral: 204 46% 95%;
+  --neutral-dark: 204 10% 76%;
+  --neutral-foreground: 220 14% 25%;
+}
+
+.dark {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --popover: 240 10% 3.9%;
+  --popover-foreground: 0 0% 98%;
+  --card: 240 10% 3.9%;
+  --card-foreground: 0 0% 98%;
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 15.9%;
+  --primary: 215 23% 25%;
+  --primary-foreground: 211 100% 99%;
+  --secondary: 215 15% 29%;
+  --secondary-foreground: 0 0% 98%;
+  --accent: 210 90% 53%;
+  --accent-foreground: 211 100% 99%;
+  --success: 142 69% 42%;
+  --success-foreground: 60 9.1% 97.8%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 0 0% 98%;
+  --ring: 240 4.9% 83.9%;
+  --radius: 0.5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased bg-neutral text-primary;
+  }
+  
+  .font-serif {
+    font-family: 'Merriweather', serif;
+  }
+}
+
+/* Additional utility classes */
+.bg-accent\/10 {
+  background-color: rgba(52, 152, 219, 0.1);
+}
+
+.bg-success\/10 {
+  background-color: rgba(39, 174, 96, 0.1);
+}
+
+.bg-secondary\/10 {
+  background-color: rgba(52, 73, 94, 0.1);
+}
+
+.bg-primary\/10 {
+  background-color: rgba(44, 62, 80, 0.1);
+}
+
+.bg-neutral-dark\/10 {
+  background-color: rgba(189, 195, 199, 0.1);
+}
+
+.text-accent {
+  color: #3498DB;
+}
+
+.text-success {
+  color: #27AE60;
+}
+
+.text-secondary {
+  color: #34495E;
+}
+
+.text-neutral-dark {
+  color: #BDC3C7;
+}
+
+.hover\:bg-accent\/90:hover {
+  background-color: rgba(52, 152, 219, 0.9);
+}
+
+.hover\:bg-success\/90:hover {
+  background-color: rgba(39, 174, 96, 0.9);
+}
+
+.hover\:bg-secondary\/90:hover {
+  background-color: rgba(52, 73, 94, 0.9);
+}
+
+.hover\:bg-primary\/90:hover {
+  background-color: rgba(44, 62, 80, 0.9);
+}
+
+.hover\:bg-primary\/20:hover {
+  background-color: rgba(44, 62, 80, 0.2);
+}
+
+.hover\:bg-neutral:hover {
+  background-color: #ECF0F1;
+}
+
+.border-accent {
+  border-color: #3498DB;
+}
+
+.border-secondary {
+  border-color: #34495E;
+}
+
+.border-neutral-dark {
+  border-color: #BDC3C7;
+}
