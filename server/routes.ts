@@ -254,6 +254,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }));
 
+  // Auth endpoint to get current user
+  app.get(`${apiPrefix}/auth/user`, handleErrors(async (req: any, res) => {
+    if (!req.isAuthenticated() || !req.user) {
+      return res.status(401).json({ message: "User not authenticated" });
+    }
+    
+    try {
+      // Get user ID from the claims
+      const userId = req.user.claims?.sub;
+      
+      if (!userId) {
+        return res.status(401).json({ message: "Invalid user session" });
+      }
+      
+      // Get user from database
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching authenticated user:", error);
+      res.status(500).json({ message: "Failed to fetch user data" });
+    }
+  }));
+
   // GET /api/stats - Get statistics
   app.get(`${apiPrefix}/stats`, handleErrors(async (req, res) => {
     const references = await storage.getAllReferences();
