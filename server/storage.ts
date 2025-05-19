@@ -1,4 +1,7 @@
 import { users, type User, type InsertUser, references, type Reference, type InsertReference } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
+import { formatCitation } from "./citation";
 
 export interface IStorage {
   // User methods (from original file)
@@ -14,86 +17,90 @@ export interface IStorage {
   deleteReference(id: number): Promise<boolean>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<number, User>;
-  private references: Map<number, Reference>;
-  currentUserId: number;
-  currentReferenceId: number;
-
-  constructor() {
-    this.users = new Map();
-    this.references = new Map();
-    this.currentUserId = 1;
-    this.currentReferenceId = 1;
-  }
-
-  // User methods (from original file)
+export class DatabaseStorage implements IStorage {
   async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = this.currentUserId++;
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
     return user;
   }
-  
-  // Reference methods
+
   async getAllReferences(): Promise<Reference[]> {
-    return Array.from(this.references.values()).sort((a, b) => {
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
+    return await db.select().from(references).orderBy(desc(references.createdAt));
   }
-  
+
   async getReference(id: number): Promise<Reference | undefined> {
-    return this.references.get(id);
+    const [reference] = await db.select().from(references).where(eq(references.id, id));
+    return reference || undefined;
   }
-  
+
   async createReference(insertReference: InsertReference): Promise<Reference> {
-    const id = this.currentReferenceId++;
-    const now = new Date();
-    
-    const reference: Reference = {
+    // Generate citation
+    const formattedCitation = formatCitation({
       ...insertReference,
-      id,
-      createdAt: now
-    };
+      id: 0, // Temporary ID for citation generation
+      createdAt: new Date()
+    });
+
+    // Insert with generated citation
+    const [reference] = await db
+      .insert(references)
+      .values({
+        ...insertReference,
+        formattedCitation,
+        sourceUrl: insertReference.sourceUrl || null,
+        notes: insertReference.notes || null
+      })
+      .returning();
     
-    this.references.set(id, reference);
     return reference;
   }
-  
+
   async updateReference(id: number, updateReference: InsertReference): Promise<Reference | undefined> {
-    const existing = this.references.get(id);
-    
+    const existing = await this.getReference(id);
     if (!existing) {
       return undefined;
     }
     
-    const updated: Reference = {
+    // Generate new citation if metadata has changed
+    const formattedCitation = formatCitation({
       ...existing,
       ...updateReference
-    };
+    });
+
+    const [updated] = await db
+      .update(references)
+      .set({
+        ...updateReference,
+        formattedCitation,
+        sourceUrl: updateReference.sourceUrl || null,
+        notes: updateReference.notes || null
+      })
+      .where(eq(references.id, id))
+      .returning();
     
-    this.references.set(id, updated);
     return updated;
   }
-  
+
   async deleteReference(id: number): Promise<boolean> {
-    if (!this.references.has(id)) {
-      return false;
-    }
+    const result = await db
+      .delete(references)
+      .where(eq(references.id, id))
+      .returning({ id: references.id });
     
-    this.references.delete(id);
-    return true;
+    return result.length > 0;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

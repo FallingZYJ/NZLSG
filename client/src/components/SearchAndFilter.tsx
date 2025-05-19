@@ -70,7 +70,7 @@ export default function SearchAndFilter({
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All Types</SelectItem>
+              <SelectItem value="all">All Types</SelectItem>
               <SelectItem value={ReferenceType.CASE}>Cases</SelectItem>
               <SelectItem value={ReferenceType.LEGISLATION}>Legislation</SelectItem>
               <SelectItem value={ReferenceType.JOURNAL}>Journals</SelectItem>
