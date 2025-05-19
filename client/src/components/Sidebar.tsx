@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { X } from "lucide-react";
+import { X, LogOut, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
   Home, 
@@ -12,8 +12,17 @@ import {
   Gavel, 
   Scroll, 
   Newspaper, 
-  Globe
+  Globe,
+  FileText
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { 
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
 
 interface SidebarProps {
   open: boolean;
@@ -22,6 +31,7 @@ interface SidebarProps {
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const [location, navigate] = useLocation();
+  const { user, isAuthenticated } = useAuth();
 
   const isActive = (path: string) => {
     return location === path;
@@ -32,6 +42,11 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     if (window.innerWidth < 768) {
       onClose();
     }
+  };
+  
+  const handleLogout = () => {
+    // Redirect to the server logout route
+    window.location.href = "/api/logout";
   };
 
   return (
@@ -173,6 +188,60 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             </button>
           </li>
         </ul>
+      </div>
+
+      {/* Documents */}
+      <div className="p-4 border-t border-secondary">
+        <h2 className="text-sm font-semibold uppercase mb-3 text-neutral-dark">Documents</h2>
+        <ul className="space-y-1">
+          <li>
+            <button
+              onClick={() => handleNavigation("/create-document")}
+              className="flex items-center w-full p-2 text-sm rounded-md hover:bg-secondary"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              <span>Create Document</span>
+            </button>
+          </li>
+          <li>
+            <button
+              onClick={() => handleNavigation("/my-documents")}
+              className="flex items-center w-full p-2 text-sm rounded-md hover:bg-secondary"
+            >
+              <List className="h-4 w-4 mr-2" />
+              <span>My Documents</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      {/* Account Actions */}
+      <div className="p-4 border-t border-secondary mt-auto">
+        <div className="mb-4">
+          <button
+            onClick={() => handleNavigation("/pricing")}
+            className="flex items-center w-full p-2 rounded-md hover:bg-secondary"
+          >
+            <CreditCard className="h-5 w-5 mr-2" />
+            <span>Subscription</span>
+            {user?.subscription && (
+              <Badge className="ml-auto" variant="outline">
+                {user.subscription === "free" 
+                  ? "Trial" 
+                  : user.subscription === "admin" 
+                    ? "Admin"
+                    : user.subscription}
+              </Badge>
+            )}
+          </button>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="flex items-center w-full p-2 rounded-md bg-red-800 hover:bg-red-700 transition-colors"
+        >
+          <LogOut className="h-5 w-5 mr-2" />
+          <span>Sign Out</span>
+        </button>
       </div>
     </aside>
   );

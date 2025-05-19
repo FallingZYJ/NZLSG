@@ -5,13 +5,16 @@ import QuickActionCard from "@/components/QuickActionCard";
 import ResourceCard from "@/components/ResourceCard";
 import SearchAndFilter from "@/components/SearchAndFilter";
 import ReferenceCard from "@/components/ReferenceCard";
+import SubscriptionStatus from "@/components/SubscriptionStatus";
 import { BookIcon, PlusCircleIcon, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ReferenceType, Reference } from "@shared/schema";
 import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function Dashboard() {
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   
   // Fetch statistics
   const { data: stats, isLoading: isLoadingStats } = useQuery({
@@ -27,8 +30,15 @@ export default function Dashboard() {
     <div>
       {/* Dashboard Header */}
       <div className="mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold text-primary mb-2">Welcome to CiteRight</h1>
+        <h1 className="text-2xl md:text-3xl font-bold text-primary mb-2">
+          Welcome to CiteRight{user?.firstName ? `, ${user.firstName}` : ''}
+        </h1>
         <p className="text-secondary">Manage your legal references with NZLSG formatting</p>
+      </div>
+
+      {/* Subscription Status */}
+      <div className="mb-8">
+        <SubscriptionStatus />
       </div>
 
       {/* Stats Cards */}

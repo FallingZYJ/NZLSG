@@ -1,4 +1,4 @@
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -12,22 +12,64 @@ import Guide from "@/pages/Guide";
 import Pricing from "@/pages/Pricing";
 import CreateDocument from "@/pages/CreateDocument";
 import MyDocuments from "@/pages/MyDocuments";
+import Login from "@/pages/Login";
+import { useAuth } from "@/hooks/useAuth";
+import { Toaster } from "@/components/ui/toaster";
+import { Loader2 } from "lucide-react";
+
+// Protected route component that requires authentication
+function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType, path?: string }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [, navigate] = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    // If not authenticated, redirect to login
+    navigate("/login");
+    return null;
+  }
+
+  return <Component {...rest} />;
+}
 
 function Router() {
+  const { isAuthenticated } = useAuth();
+
+  // Public routes available without authentication
   return (
-    <AppShell>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/new-reference" component={NewReference} />
-        <Route path="/my-references" component={MyReferences} />
-        <Route path="/export" component={Export} />
-        <Route path="/guide" component={Guide} />
-        <Route path="/pricing" component={Pricing} />
-        <Route path="/create-document" component={CreateDocument} />
-        <Route path="/my-documents" component={MyDocuments} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppShell>
+    <Switch>
+      <Route path="/login" component={Login} />
+      <Route path="/pricing" component={Pricing} />
+      <Route path="/guide" component={Guide} />
+      
+      {/* Protected routes */}
+      <Route path="/">
+        {isAuthenticated ? (
+          <AppShell>
+            <Switch>
+              <Route path="/" component={Dashboard} />
+              <Route path="/new-reference" component={NewReference} />
+              <Route path="/my-references" component={MyReferences} />
+              <Route path="/export" component={Export} />
+              <Route path="/create-document" component={CreateDocument} />
+              <Route path="/my-documents" component={MyDocuments} />
+              <Route component={NotFound} />
+            </Switch>
+          </AppShell>
+        ) : (
+          <Login />
+        )}
+      </Route>
+      
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
@@ -36,6 +78,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Router />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );
