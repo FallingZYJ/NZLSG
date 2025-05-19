@@ -11,6 +11,13 @@ export interface IStorage {
     subscriptionType: string; 
     subscriptionExpiresAt: Date 
   }): Promise<User>;
+  updateStudentStatus(userId: string, studentData: {
+    isStudent: boolean;
+    studentId: string;
+    school: string;
+    studentVerified: boolean;
+  }): Promise<User>;
+  updateAdminStatus(userId: string, isAdmin: boolean): Promise<User>;
   
   // Reference methods
   getAllReferences(userId?: string): Promise<Reference[]>;
@@ -71,6 +78,47 @@ export class DatabaseStorage implements IStorage {
       .set({
         subscription: subscriptionData.subscriptionType as any, // Cast to enum type
         subscriptionExpiryDate: subscriptionData.subscriptionExpiresAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    
+    return updatedUser;
+  }
+  
+  async updateStudentStatus(userId: string, studentData: {
+    isStudent: boolean;
+    studentId: string;
+    school: string;
+    studentVerified: boolean;
+  }): Promise<User> {
+    // Update student verification information
+    const [updatedUser] = await db
+      .update(users)
+      .set({
+        isStudent: studentData.isStudent,
+        studentId: studentData.studentId,
+        school: studentData.school,
+        studentVerified: studentData.studentVerified,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    
+    return updatedUser;
+  }
+  
+  async updateAdminStatus(userId: string, isAdmin: boolean): Promise<User> {
+    // Update admin status and set appropriate subscription
+    const [updatedUser] = await db
+      .update(users)
+      .set({
+        isAdmin: isAdmin,
+        // If user is now an admin, set subscription to admin type with no expiry
+        ...(isAdmin ? {
+          subscription: "admin" as any, // Cast to enum type
+          subscriptionExpiryDate: null, // No expiry for admins
+        } : {}),
         updatedAt: new Date(),
       })
       .where(eq(users.id, userId))

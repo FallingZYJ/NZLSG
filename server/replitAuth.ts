@@ -146,6 +146,20 @@ export async function setupAuth(app: Express) {
         return res.status(401).json({ message: "User not authenticated" });
       }
 
+      // Get current user to check status
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Special handling for admin users - they can't change their subscription
+      if (user.isAdmin) {
+        return res.status(400).json({ 
+          message: "Admin users already have access to all features" 
+        });
+      }
+
       if (!["monthly", "annual", "student", "free"].includes(subscriptionType)) {
         return res.status(400).json({ message: "Invalid subscription type" });
       }
@@ -160,9 +174,16 @@ export async function setupAuth(app: Express) {
           expiresAt.setFullYear(expiresAt.getFullYear() + 1);
           break;
         case "student":
+          // For student accounts, verify student status before allowing the discount
+          if (subscriptionType === "student" && !user.studentVerified) {
+            return res.status(400).json({ 
+              message: "Student status must be verified before selecting this plan" 
+            });
+          }
           expiresAt.setMonth(expiresAt.getMonth() + 1);
           break;
         case "free":
+          // Free trial is always 20 days
           expiresAt.setDate(expiresAt.getDate() + 20);
           break;
       }
@@ -176,6 +197,74 @@ export async function setupAuth(app: Express) {
     } catch (error) {
       console.error("Error updating subscription:", error);
       res.status(500).json({ message: "Failed to update subscription" });
+    }
+  });
+  
+  // Student verification endpoint
+  app.post("/api/verify-student", isAuthenticated, async (req, res) => {
+    try {
+      const { studentId, school } = req.body;
+      const userId = req.user?.claims?.sub;
+      
+      if (!userId) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+      
+      if (!studentId || !school) {
+        return res.status(400).json({ 
+          message: "Student ID and school name are required" 
+        });
+      }
+      
+      // In a production app, we would implement a real verification process here
+      // For now, we'll just mark the user as a verified student
+      await storage.updateStudentStatus(userId, {
+        isStudent: true,
+        studentId,
+        school,
+        studentVerified: true
+      });
+      
+      res.json({ 
+        success: true, 
+        message: "Student status verified. You now qualify for a 15% discount!" 
+      });
+    } catch (error) {
+      console.error("Error verifying student status:", error);
+      res.status(500).json({ message: "Failed to verify student status" });
+    }
+  });
+  
+  // Admin only - Grant admin status to users
+  app.post("/api/grant-admin", isAuthenticated, async (req, res) => {
+    try {
+      const { targetUserId } = req.body;
+      const adminUserId = req.user?.claims?.sub;
+      
+      if (!adminUserId) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+      
+      // Check if requesting user is an admin
+      const adminUser = await storage.getUser(adminUserId);
+      if (!adminUser?.isAdmin) {
+        return res.status(403).json({ message: "Only admins can perform this action" });
+      }
+      
+      if (!targetUserId) {
+        return res.status(400).json({ message: "Target user ID is required" });
+      }
+      
+      // Grant admin status
+      await storage.updateAdminStatus(targetUserId, true);
+      
+      res.json({ 
+        success: true, 
+        message: "Admin status granted successfully" 
+      });
+    } catch (error) {
+      console.error("Error granting admin status:", error);
+      res.status(500).json({ message: "Failed to grant admin status" });
     }
   });
 }
