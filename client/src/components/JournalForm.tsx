@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import PinpointInput from "./PinpointInput";
+import { ReferenceType } from "@shared/schema";
 
 interface JournalFormProps {
   data: any;

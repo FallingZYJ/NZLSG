@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import PinpointInput from "./PinpointInput";
+import { ReferenceType } from "@shared/schema";
 
 interface CaseFormProps {
   data: any;
@@ -123,6 +125,14 @@ export default function CaseForm({ data, onChange }: CaseFormProps) {
             onChange={(e) => handleChange("volumePage", e.target.value)}
           />
         </div>
+      </div>
+      
+      <div>
+        <PinpointInput
+          referenceType={ReferenceType.CASE}
+          value={metadata.pinpoint || ""}
+          onChange={(value) => handleChange("pinpoint", value)}
+        />
       </div>
     </div>
   );

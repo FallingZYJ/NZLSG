@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import PinpointInput from "./PinpointInput";
+import { ReferenceType } from "@shared/schema";
 
 interface LegislationFormProps {
   data: any;
@@ -96,6 +98,14 @@ export default function LegislationForm({ data, onChange }: LegislationFormProps
             </SelectContent>
           </Select>
         </div>
+      </div>
+      
+      <div>
+        <PinpointInput
+          referenceType={ReferenceType.LEGISLATION}
+          value={metadata.pinpoint || ""}
+          onChange={(value) => handleChange("pinpoint", value)}
+        />
       </div>
     </div>
   );

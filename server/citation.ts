@@ -189,8 +189,13 @@ function formatWebCitation(reference: WebSourceReference): string {
     citation += ` (${metadata.date})`;
   }
   
-  // Add access date if provided, otherwise use today's date
-  const accessDate = metadata.accessDate || new Date().toLocaleDateString('en-NZ', {
+  // Add pinpoint reference if available
+  if (metadata.pinpoint) {
+    citation += ` at ${metadata.pinpoint}`;
+  }
+  
+  // Add access date if provided, otherwise use today's date with UK English formatting
+  const accessDate = metadata.accessDate || new Date().toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
