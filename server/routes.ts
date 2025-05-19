@@ -1,15 +1,14 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { 
-  insertReferenceSchema, 
-  Reference, 
-  ReferenceType, 
-  caseSchema, 
-  legislationSchema, 
-  journalSchema, 
-  bookSchema, 
-  webSourceSchema 
+import {
+  ReferenceType,
+  insertReferenceSchema,
+  type InsertReference,
+  type Reference,
+  insertDocumentSchema,
+  type InsertDocument,
+  type Document,
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -18,7 +17,7 @@ import { formatCitation as formatCitationFromModule } from "./citation";
 export async function registerRoutes(app: Express): Promise<Server> {
   // API routes prefix
   const apiPrefix = "/api";
-
+  
   // Error handler middleware
   const handleErrors = (fn: (req: Request, res: Response) => Promise<any>) => {
     return async (req: Request, res: Response) => {
@@ -35,6 +34,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     };
   };
+  
+  // Create example routes
+  app.post(`${apiPrefix}/examples`, handleErrors(async (req, res) => {
+    // Example Case citation using UK English spelling
+    const exampleCase = {
+      type: ReferenceType.CASE,
+      title: "R v Smith",
+      formattedCitation: "R v Smith [2024] EWHC 453 (QB)",
+      sourceUrl: "https://example.com/case/2024/ewhc/453",
+      notes: "Important case on procedural fairness in administrative law",
+      metadata: {
+        caseName: "R v Smith",
+        year: "2024",
+        court: "EWHC",
+        caseNumber: "453",
+        reportSeries: "QB",
+        volumePage: "2 QB 76"
+      }
+    };
+
+    // Example Legislation citation using UK English spelling (for NZ jurisdiction)
+    const exampleLegislation = {
+      type: ReferenceType.LEGISLATION,
+      title: "Resource Management Act",
+      formattedCitation: "Resource Management Act 1991 (NZ)",
+      sourceUrl: "https://www.legislation.govt.nz/act/public/1991/0069/latest/DLM230265.html",
+      notes: "Key environmental legislation in New Zealand",
+      metadata: {
+        name: "Resource Management Act",
+        year: "1991",
+        section: "s 5",
+        jurisdiction: "NZ"
+      }
+    };
+
+    // Example Journal citation using UK English spelling
+    const exampleJournal = {
+      type: ReferenceType.JOURNAL,
+      title: "The Relevance of Customary Law in Modern Legal Systems",
+      formattedCitation: "Jane Smith \"The Relevance of Customary Law in Modern Legal Systems\" (2023) 45 NZLJ 128",
+      sourceUrl: "https://journals.example.com/nzlj/2023/45",
+      notes: "Analyses the role of customary law in contemporary legal frameworks",
+      metadata: {
+        author: "Jane Smith",
+        articleTitle: "The Relevance of Customary Law in Modern Legal Systems",
+        journalName: "New Zealand Law Journal",
+        year: "2023",
+        volume: "45",
+        startPage: "128",
+        endPage: "142"
+      }
+    };
+
+    // Create the examples
+    try {
+      const savedCase = await storage.createReference(exampleCase);
+      const savedLegislation = await storage.createReference(exampleLegislation);
+      const savedJournal = await storage.createReference(exampleJournal);
+      
+      res.status(201).json({
+        message: "Example citations created successfully",
+        examples: [savedCase, savedLegislation, savedJournal]
+      });
+    } catch (error) {
+      console.error("Error creating example citations:", error);
+      res.status(500).json({ message: "Failed to create example citations" });
+    }
+  }));
 
   // GET /api/references - Get all references
   app.get(`${apiPrefix}/references`, handleErrors(async (req, res) => {
@@ -48,50 +115,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (isNaN(id)) {
       return res.status(400).json({ message: "Invalid ID" });
     }
-
     const reference = await storage.getReference(id);
     if (!reference) {
       return res.status(404).json({ message: "Reference not found" });
     }
-
     res.json(reference);
   }));
 
   // POST /api/references - Create a new reference
   app.post(`${apiPrefix}/references`, handleErrors(async (req, res) => {
-    // Validate against the schema based on reference type
-    let referenceData;
-    
-    switch (req.body.type) {
-      case ReferenceType.CASE:
-        referenceData = caseSchema.parse(req.body);
-        break;
-      case ReferenceType.LEGISLATION:
-        referenceData = legislationSchema.parse(req.body);
-        break;
-      case ReferenceType.JOURNAL:
-        referenceData = journalSchema.parse(req.body);
-        break;
-      case ReferenceType.BOOK:
-        referenceData = bookSchema.parse(req.body);
-        break;
-      case ReferenceType.WEB:
-        referenceData = webSourceSchema.parse(req.body);
-        break;
-      default:
-        return res.status(400).json({ message: "Invalid reference type" });
-    }
-
-    // Generate the formatted citation
-    const formattedCitation = formatCitation(referenceData);
-
-    // Create reference with formatted citation
-    const reference = await storage.createReference({
-      ...referenceData,
+    const reference = insertReferenceSchema.parse(req.body);
+    const formattedCitation = formatCitation(reference);
+    const newReference = {
+      ...reference,
       formattedCitation
-    });
-
-    res.status(201).json(reference);
+    };
+    const createdReference = await storage.createReference(newReference);
+    res.status(201).json(createdReference);
   }));
 
   // PUT /api/references/:id - Update a reference
@@ -100,43 +140,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (isNaN(id)) {
       return res.status(400).json({ message: "Invalid ID" });
     }
-
-    // Validate schema based on reference type
-    let referenceData;
-    
-    switch (req.body.type) {
-      case ReferenceType.CASE:
-        referenceData = caseSchema.parse(req.body);
-        break;
-      case ReferenceType.LEGISLATION:
-        referenceData = legislationSchema.parse(req.body);
-        break;
-      case ReferenceType.JOURNAL:
-        referenceData = journalSchema.parse(req.body);
-        break;
-      case ReferenceType.BOOK:
-        referenceData = bookSchema.parse(req.body);
-        break;
-      case ReferenceType.WEB:
-        referenceData = webSourceSchema.parse(req.body);
-        break;
-      default:
-        return res.status(400).json({ message: "Invalid reference type" });
-    }
-
-    // Generate the formatted citation
-    const formattedCitation = formatCitation(referenceData);
-    
-    // Update reference with formatted citation
-    const updatedReference = await storage.updateReference(id, {
-      ...referenceData,
+    const reference = insertReferenceSchema.parse(req.body);
+    const formattedCitation = formatCitation(reference);
+    const updatedReferenceData = {
+      ...reference,
       formattedCitation
-    });
-    
+    };
+    const updatedReference = await storage.updateReference(id, updatedReferenceData);
     if (!updatedReference) {
       return res.status(404).json({ message: "Reference not found" });
     }
-
     res.json(updatedReference);
   }));
 
@@ -146,67 +159,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (isNaN(id)) {
       return res.status(400).json({ message: "Invalid ID" });
     }
-
-    const deleted = await storage.deleteReference(id);
-    if (!deleted) {
+    const success = await storage.deleteReference(id);
+    if (!success) {
       return res.status(404).json({ message: "Reference not found" });
     }
-
     res.status(204).send();
   }));
 
-  // GET /api/stats - Get reference statistics
+  // Document routes
+  
+  // GET /api/documents - Get all documents
+  app.get(`${apiPrefix}/documents`, handleErrors(async (req, res) => {
+    // For now, we'll just get documents without user authentication
+    // In a real implementation, we'd get the user ID from the session
+    const documents = await storage.getAllDocuments("user1");
+    res.json(documents);
+  }));
+
+  // GET /api/documents/:id - Get a specific document
+  app.get(`${apiPrefix}/documents/:id`, handleErrors(async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) {
+      return res.status(400).json({ message: "Invalid ID" });
+    }
+    const document = await storage.getDocument(id);
+    if (!document) {
+      return res.status(404).json({ message: "Document not found" });
+    }
+    res.json(document);
+  }));
+
+  // POST /api/documents - Create a new document
+  app.post(`${apiPrefix}/documents`, handleErrors(async (req, res) => {
+    const document = insertDocumentSchema.parse(req.body);
+    // For now, we'll just create documents without user authentication
+    // In a real implementation, we'd get the user ID from the session
+    const newDocument = {
+      ...document,
+      userId: "user1"
+    };
+    const createdDocument = await storage.createDocument(newDocument);
+    res.status(201).json(createdDocument);
+  }));
+
+  // PUT /api/documents/:id - Update a document
+  app.put(`${apiPrefix}/documents/:id`, handleErrors(async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) {
+      return res.status(400).json({ message: "Invalid ID" });
+    }
+    const document = insertDocumentSchema.parse(req.body);
+    const updatedDocument = await storage.updateDocument(id, document);
+    if (!updatedDocument) {
+      return res.status(404).json({ message: "Document not found" });
+    }
+    res.json(updatedDocument);
+  }));
+
+  // DELETE /api/documents/:id - Delete a document
+  app.delete(`${apiPrefix}/documents/:id`, handleErrors(async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) {
+      return res.status(400).json({ message: "Invalid ID" });
+    }
+    const success = await storage.deleteDocument(id);
+    if (!success) {
+      return res.status(404).json({ message: "Document not found" });
+    }
+    res.status(204).send();
+  }));
+
+  // GET /api/stats - Get statistics
   app.get(`${apiPrefix}/stats`, handleErrors(async (req, res) => {
     const references = await storage.getAllReferences();
-    
-    // Calculate statistics
     const totalReferences = references.length;
     
-    // Recent references (last 7 days)
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    // Count references created in the last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     
     const recentReferences = references.filter(ref => {
+      // Handle null created_at dates
+      if (!ref.createdAt) return false;
       const createdAt = new Date(ref.createdAt);
-      return createdAt >= sevenDaysAgo;
+      return createdAt > thirtyDaysAgo;
     }).length;
     
-    // Mock exported data for now as we don't track exports
-    const exported = Math.min(Math.floor(totalReferences * 0.5), totalReferences);
+    // Count references by type
+    const referencesByType = references.reduce<Record<string, number>>((acc, ref) => {
+      acc[ref.type] = (acc[ref.type] || 0) + 1;
+      return acc;
+    }, {});
     
     res.json({
       totalReferences,
       recentReferences,
-      exported
-    });
-  }));
-
-  // Mock route to extract metadata from URL (would normally use a real scraper)
-  app.post(`${apiPrefix}/extract`, handleErrors(async (req, res) => {
-    const { url } = req.body;
-    
-    if (!url) {
-      return res.status(400).json({ message: "URL is required" });
-    }
-    
-    // In a real implementation, this would scrape the URL and extract metadata
-    // For this demo, we return empty data that the user will need to fill in
-    res.json({
-      title: "",
-      type: "",
-      metadata: {}
+      exportedReferences: 0, // Placeholder for now
+      referencesByType
     });
   }));
 
   const httpServer = createServer(app);
-
   return httpServer;
 }
 
-// Use the imported citation formatter
+// Simplified citation formatting for the API - delegates to citation.ts
 function formatCitation(reference: any): string {
-  if (reference.formattedCitation) {
-    return reference.formattedCitation;
-  }
   return formatCitationFromModule(reference);
 }
