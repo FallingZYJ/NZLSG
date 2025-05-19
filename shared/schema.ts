@@ -13,7 +13,7 @@ export const sessions = pgTable(
 );
 
 // Enum for subscription types
-export const subscriptionTypeEnum = pgEnum('subscription_type', ['free', 'monthly', 'annual', 'student']);
+export const subscriptionTypeEnum = pgEnum('subscription_type', ['free', 'monthly', 'annual', 'student', 'admin']);
 
 // User model with subscription data
 export const users = pgTable("users", {
@@ -24,11 +24,17 @@ export const users = pgTable("users", {
   profileImageUrl: text("profile_image_url"),
   // Trial data
   trialStartDate: timestamp("trial_start_date"),
-  trialDaysLeft: integer("trial_days_left"), // Default 20 days
+  trialDaysLeft: integer("trial_days_left"), // Default 20 days for normal users
   // Subscription information
   subscription: subscriptionTypeEnum("subscription"),
   subscriptionExpiryDate: timestamp("subscription_expiry_date"),
+  // Student verification fields
   isStudent: boolean("is_student").default(false),
+  studentId: text("student_id"),
+  school: text("school"),
+  studentVerified: boolean("student_verified").default(false),
+  // Admin status
+  isAdmin: boolean("is_admin").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
