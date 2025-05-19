@@ -17,8 +17,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { Toaster } from "@/components/ui/toaster";
 import { Loader2 } from "lucide-react";
 
-// Protected route component that requires authentication
-function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType, path?: string }) {
+// Protected route component that requires authentication - simplified
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { isAuthenticated, isLoading } = useAuth();
   const [, navigate] = useLocation();
 
@@ -36,7 +36,7 @@ function ProtectedRoute({ component: Component, ...rest }: { component: React.Co
     return null;
   }
 
-  return <Component {...rest} />;
+  return <Component />;
 }
 
 function Router() {
