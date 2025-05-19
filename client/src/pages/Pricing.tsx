@@ -385,7 +385,7 @@ export default function Pricing() {
                 <span>${selectedPlan === "monthly" ? "8.00" : "58.00"}</span>
               </div>
               
-              {(studentVerified || user?.studentVerified) && (
+              {isUserVerified && (
                 <div className="flex justify-between items-center py-2 border-b text-green-600">
                   <span className="font-medium">Student discount (15%):</span>
                   <span>-${selectedPlan === "monthly" ? "1.20" : "8.70"}</span>
@@ -395,7 +395,7 @@ export default function Pricing() {
               <div className="flex justify-between items-center py-2 font-semibold">
                 <span>Total due {selectedPlan === "monthly" ? "monthly" : "annually"}:</span>
                 <span>
-                  ${(studentVerified || user?.studentVerified)
+                  ${isUserVerified
                       ? (selectedPlan === "monthly" ? "6.80" : "49.30")
                       : (selectedPlan === "monthly" ? "8.00" : "58.00")
                   }

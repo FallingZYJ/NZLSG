@@ -16,6 +16,7 @@ import Login from "@/pages/Login";
 import { useAuth } from "@/hooks/useAuth";
 import { Toaster } from "@/components/ui/toaster";
 import { Loader2 } from "lucide-react";
+import SubscriptionAlert from "@/components/SubscriptionAlert";
 
 // Protected route component that requires authentication - simplified
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -78,6 +79,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Router />
+        <SubscriptionAlert />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

@@ -1,11 +1,15 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { CalendarClock, CreditCard, ShieldCheck, GraduationCap } from "lucide-react";
+import { CalendarClock, CreditCard, ShieldCheck, GraduationCap, AlertTriangle, CheckCircle } from "lucide-react";
 import { Link } from "wouter";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, differenceInDays } from "date-fns";
+import { Progress } from "@/components/ui/progress";
+import { useState, useEffect } from "react";
 
 export default function SubscriptionStatus() {
   const { user } = useAuth();
+  const [daysLeft, setDaysLeft] = useState(0);
+  const [progressValue, setProgressValue] = useState(0);
 
   if (!user) {
     return null;
@@ -18,19 +22,38 @@ export default function SubscriptionStatus() {
         status: "No active subscription",
         remainingTime: null,
         isExpired: true,
+        daysRemaining: 0,
+        percentRemaining: 0
       };
     }
 
     const expiryDate = new Date(user.subscriptionExpiryDate);
     const now = new Date();
     const isExpired = expiryDate < now;
-
+    const daysRemaining = isExpired ? 0 : differenceInDays(expiryDate, now);
+    
+    // Calculate percentage remaining based on subscription type
+    let totalDays = 20; // Default for free trial
+    if (user.subscription === "monthly") totalDays = 30;
+    if (user.subscription === "annual") totalDays = 365;
+    
+    const percentRemaining = isExpired ? 0 : Math.min(100, Math.max(0, (daysRemaining / totalDays) * 100));
+    
     return {
       status: isExpired ? "Expired" : "Active",
       remainingTime: isExpired ? null : formatDistanceToNow(expiryDate, { addSuffix: true }),
       isExpired,
+      daysRemaining,
+      percentRemaining
     };
   };
+  
+  // Update days left and progress value
+  useEffect(() => {
+    const details = getSubscriptionDetails();
+    setDaysLeft(details.daysRemaining);
+    setProgressValue(details.percentRemaining);
+  }, [user?.subscriptionExpiryDate]);
 
   const getSubscriptionType = () => {
     if (user.isAdmin) {
@@ -107,12 +130,41 @@ export default function SubscriptionStatus() {
         </div>
       </div>
 
+      {/* Subscription details and countdown */}
       {subscriptionDetails.remainingTime && (
-        <div className="text-sm text-muted-foreground mb-4">
-          <span className="font-medium">Expires:</span> {subscriptionDetails.remainingTime}
+        <div className="mb-6">
+          <div className="flex justify-between items-center mb-1">
+            <span className="text-sm font-medium">
+              {user.subscription === "free" ? "Trial expires" : "Subscription renews"}: {subscriptionDetails.remainingTime}
+            </span>
+            <span className="text-sm font-semibold">
+              {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left
+            </span>
+          </div>
+          
+          <Progress value={progressValue} className="h-2" />
+          
+          {user.subscription === "free" && daysLeft <= 5 && (
+            <div className="mt-3 flex items-start text-sm bg-amber-50 p-3 rounded-md border border-amber-200">
+              <AlertTriangle className="h-4 w-4 text-amber-500 mr-2 mt-0.5 flex-shrink-0" />
+              <div>
+                <span className="font-medium">Your free trial is ending soon.</span> Subscribe now to maintain access to all citation features.
+              </div>
+            </div>
+          )}
+          
+          {user.studentVerified && (
+            <div className="mt-3 flex items-start text-sm bg-green-50 p-3 rounded-md border border-green-200">
+              <CheckCircle className="h-4 w-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
+              <div>
+                <span className="font-medium">Student discount active.</span> You're saving 15% on all subscription plans.
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      {/* Action buttons */}
       {!user.isAdmin && (
         <div className="flex flex-col sm:flex-row gap-2">
           {(!user.studentVerified && !user.isStudent) && (
@@ -124,11 +176,19 @@ export default function SubscriptionStatus() {
             </Button>
           )}
           
-          <Button size="sm" asChild>
-            <Link href="/pricing">
-              Manage Subscription
-            </Link>
-          </Button>
+          {user.subscription === "free" ? (
+            <Button size="sm" asChild className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
+              <Link href="/pricing">
+                Upgrade Subscription
+              </Link>
+            </Button>
+          ) : (
+            <Button size="sm" asChild>
+              <Link href="/pricing">
+                Manage Subscription
+              </Link>
+            </Button>
+          )}
         </div>
       )}
     </div>
