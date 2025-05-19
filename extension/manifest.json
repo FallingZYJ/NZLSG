@@ -1,8 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "CiteRight Extension",
+  "name": "CiteRight",
   "version": "1.0.0",
-  "description": "Save web sources to CiteRight with one click",
+  "description": "Save and cite web content with automatic New Zealand Law Style Guide (NZLSG) formatting",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
@@ -11,26 +16,27 @@
       "128": "icons/icon128.png"
     }
   },
-  "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
-  },
   "permissions": [
-    "activeTab",
     "storage",
+    "activeTab",
     "tabs"
   ],
   "host_permissions": [
-    "https://*/*"
+    "*://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["*://*/*"],
+      "js": ["content.js"]
+    }
   ],
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
+  "web_accessible_resources": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
+      "resources": ["icons/*"],
+      "matches": ["*://*/*"]
     }
   ]
 }

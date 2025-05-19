@@ -1,155 +1,165 @@
 // Listen for messages from the popup
 chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
-  if (request.action === "extractMetadata") {
+  if (request.action === 'getPageMetadata') {
+    // Extract metadata from the current page
     const metadata = extractPageMetadata();
+    
+    // Send the metadata back to the popup
     sendResponse({
       success: true,
       metadata: metadata
     });
   }
-  return true; // Keep the message channel open for async response
+  
+  // Return true to indicate that sendResponse will be called asynchronously
+  return true;
 });
 
 // Extract metadata from the current page
 function extractPageMetadata() {
   const metadata = {
-    title: '',
-    authors: '',
-    publication: '',
-    publishedDate: '',
+    title: extractTitle(),
+    authors: extractAuthors(),
+    publication: extractPublication(),
+    date: extractPublishedDate(),
     url: window.location.href
   };
-
-  // Extract title from various sources
-  metadata.title = extractTitle();
   
-  // Extract authors
-  metadata.authors = extractAuthors();
-  
-  // Extract publication name
-  metadata.publication = extractPublication();
-  
-  // Extract published date
-  metadata.publishedDate = extractPublishedDate();
-
   return metadata;
 }
 
-// Extract title from the page
+// Extract the page title, preferring specific metadata when available
 function extractTitle() {
-  // Try different ways to get the title
-  // 1. Look for schema.org metadata
-  const schemaTitle = document.querySelector('meta[property="og:title"]')?.content || 
-                      document.querySelector('meta[name="twitter:title"]')?.content;
+  // Look for structured data
+  const schemaTitle = document.querySelector('meta[property="og:title"], meta[name="twitter:title"], meta[property="article:title"]');
+  if (schemaTitle) {
+    return schemaTitle.getAttribute('content');
+  }
   
-  if (schemaTitle) return schemaTitle;
+  // Look for schema.org markup
+  const schemaElement = document.querySelector('[itemtype*="schema.org/Article"] [itemprop="headline"], [itemtype*="schema.org/NewsArticle"] [itemprop="headline"]');
+  if (schemaElement) {
+    return schemaElement.textContent.trim();
+  }
   
-  // 2. Check for article headline
-  const headline = document.querySelector('h1') || 
-                  document.querySelector('h2') || 
-                  document.querySelector('[class*="headline"], [class*="title"], [id*="headline"], [id*="title"]');
+  // Look for the main heading
+  const heading = document.querySelector('h1');
+  if (heading) {
+    return heading.textContent.trim();
+  }
   
-  if (headline && headline.textContent.trim()) return headline.textContent.trim();
-  
-  // 3. Fallback to document title
+  // Fall back to the document title
   return document.title;
 }
 
-// Extract authors from the page
+// Extract author information
 function extractAuthors() {
-  // Look for author information in meta tags
-  const metaAuthor = document.querySelector('meta[name="author"]')?.content || 
-                     document.querySelector('meta[property="article:author"]')?.content ||
-                     document.querySelector('meta[name="twitter:creator"]')?.content;
+  const authors = [];
   
-  if (metaAuthor) return metaAuthor;
+  // Try to find structured author data
+  const schemaAuthors = document.querySelectorAll('meta[name="author"], meta[property="article:author"], meta[property="og:author"], [itemprop="author"] [itemprop="name"]');
   
-  // Try to find author elements in the page
-  const authorElements = document.querySelectorAll(
-    '[class*="author"], [id*="author"], [rel="author"], ' +
-    '[class*="byline"], [id*="byline"]'
-  );
+  if (schemaAuthors.length > 0) {
+    schemaAuthors.forEach(authorMeta => {
+      const author = authorMeta.getAttribute('content') || authorMeta.textContent;
+      if (author && !authors.includes(author)) {
+        authors.push(author.trim());
+      }
+    });
+  }
   
-  if (authorElements.length > 0) {
-    // Combine multiple authors if needed
-    const authorTexts = Array.from(authorElements)
-      .map(el => el.textContent.trim())
-      .filter(text => text && text.length < 100) // Filter out likely non-author text (too long)
-      .filter((text, index, self) => self.indexOf(text) === index); // Remove duplicates
+  // Look for bylines
+  if (authors.length === 0) {
+    const bylineSelectors = [
+      '.byline', '.author', '.article-author', '.entry-author',
+      '[class*="byline"]', '[class*="author"]', '[rel="author"]'
+    ];
     
-    if (authorTexts.length > 0) {
-      return authorTexts.join(', ');
+    for (const selector of bylineSelectors) {
+      const bylineElements = document.querySelectorAll(selector);
+      
+      if (bylineElements.length > 0) {
+        bylineElements.forEach(element => {
+          const text = element.textContent.trim();
+          
+          // Common prefixes to remove
+          const authorText = text.replace(/^(By|Author|Written by|Posted by):\s*/i, '');
+          
+          if (authorText && !authors.includes(authorText)) {
+            authors.push(authorText);
+          }
+        });
+        
+        if (authors.length > 0) break;
+      }
     }
   }
   
-  return '';
+  return authors;
 }
 
 // Extract publication name
 function extractPublication() {
-  // Try to extract from meta tags
-  const siteName = document.querySelector('meta[property="og:site_name"]')?.content;
-  if (siteName) return siteName;
-  
-  // Extract from URL
-  const hostname = window.location.hostname;
-  const domainParts = hostname.split('.');
-  
-  // Remove common TLDs and subdomains
-  if (domainParts.length >= 2) {
-    const mainDomain = domainParts[domainParts.length - 2];
-    // Capitalize first letter
-    return mainDomain.charAt(0).toUpperCase() + mainDomain.slice(1);
+  // Check meta tags for publication info
+  const siteName = document.querySelector('meta[property="og:site_name"]');
+  if (siteName) {
+    return siteName.getAttribute('content');
   }
   
-  return hostname;
+  // Check publisher data
+  const publisher = document.querySelector('[itemprop="publisher"] [itemprop="name"]');
+  if (publisher) {
+    return publisher.textContent.trim();
+  }
+  
+  // Extract from canonical URL or domain name
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    try {
+      const url = new URL(canonical.getAttribute('href'));
+      return url.hostname.replace(/^www\./, '');
+    } catch (e) {
+      // Invalid URL, fall back to window location
+    }
+  }
+  
+  // Fall back to domain name
+  return window.location.hostname.replace(/^www\./, '');
 }
 
-// Extract published date
+// Extract the publication date
 function extractPublishedDate() {
-  // Try to find date in meta tags
-  const metaDate = document.querySelector('meta[property="article:published_time"]')?.content ||
-                   document.querySelector('meta[name="date"]')?.content ||
-                   document.querySelector('meta[name="pubdate"]')?.content;
+  // Look for structured date data
+  const dateSelectors = [
+    'meta[property="article:published_time"]',
+    'meta[name="dc.date"]',
+    'meta[name="date"]',
+    'meta[name="publication_date"]',
+    'time[datetime]',
+    '[itemprop="datePublished"]'
+  ];
   
-  if (metaDate) {
-    try {
-      const date = new Date(metaDate);
-      return date.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-    } catch (e) {
-      // Invalid date format
-    }
-  }
-  
-  // Try to find date elements in the page
-  const dateElements = document.querySelectorAll(
-    '[class*="date"], [id*="date"], [class*="time"], [id*="time"], time'
-  );
-  
-  for (const el of dateElements) {
-    // Check for datetime attribute
-    if (el.getAttribute('datetime')) {
-      try {
-        const date = new Date(el.getAttribute('datetime'));
-        return date.toISOString().split('T')[0];
-      } catch (e) {
-        // Invalid date format
-      }
-    }
-    
-    // Check for text content that might be a date
-    const text = el.textContent.trim();
-    if (text && text.length < 30) { // Likely date text (not too long)
-      try {
-        const date = new Date(text);
-        if (!isNaN(date.getTime())) {
-          return date.toISOString().split('T')[0];
-        }
-      } catch (e) {
-        // Not a valid date
+  for (const selector of dateSelectors) {
+    const element = document.querySelector(selector);
+    if (element) {
+      const dateValue = element.getAttribute('content') || 
+                      element.getAttribute('datetime') || 
+                      element.textContent.trim();
+      
+      if (dateValue) {
+        return dateValue;
       }
     }
   }
   
-  return '';
+  // Look for date patterns in the text
+  const datePattern = /(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{2,4})|(\d{4})[\/\.-](\d{1,2})[\/\.-](\d{1,2})/;
+  const bodyText = document.body.textContent;
+  const dateMatch = bodyText.match(datePattern);
+  
+  if (dateMatch) {
+    return dateMatch[0];
+  }
+  
+  return null;
 }

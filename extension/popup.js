@@ -1,269 +1,292 @@
 document.addEventListener('DOMContentLoaded', function() {
-  // DOM Elements
-  const statusElement = document.getElementById('status');
-  const statusMessage = document.getElementById('status-message');
-  const loadingSpinner = document.getElementById('loading-spinner');
-  const sourceInfoElement = document.getElementById('source-info');
-  const citePreviewElement = document.getElementById('cite-preview');
-  const loginNoticeElement = document.getElementById('login-notice');
-  const saveButton = document.getElementById('save-btn');
-  const editButton = document.getElementById('edit-btn');
-  const loginLink = document.getElementById('login-link');
-  const citationText = document.getElementById('citation-text');
+  // DOM elements
+  const authStatus = document.getElementById('auth-status');
+  const loginPrompt = document.getElementById('login-prompt');
+  const mainContent = document.getElementById('main-content');
+  const editForm = document.getElementById('edit-form');
   
-  // Form fields
-  const titleInput = document.getElementById('title');
-  const authorInput = document.getElementById('author');
-  const publicationInput = document.getElementById('publication');
-  const dateAccessedInput = document.getElementById('dateAccessed');
-  const urlInput = document.getElementById('url');
+  // Page info elements
+  const pageTitle = document.getElementById('page-title');
+  const pageUrl = document.getElementById('page-url');
+  const pageAuthor = document.getElementById('page-author');
+  const pagePublication = document.getElementById('page-publication');
+  const pageDate = document.getElementById('page-date');
+  const citationBox = document.getElementById('citation-box');
   
-  // Set today's date as default for dateAccessed
-  const today = new Date().toISOString().split('T')[0];
-  dateAccessedInput.value = today;
+  // Form elements
+  const referenceForm = document.getElementById('reference-form');
+  const refType = document.getElementById('ref-type');
+  const refTitle = document.getElementById('ref-title');
+  const refAuthor = document.getElementById('ref-author');
+  const refPublication = document.getElementById('ref-publication');
+  const refDate = document.getElementById('ref-date');
+  const refUrl = document.getElementById('ref-url');
+  const refNotes = document.getElementById('ref-notes');
   
-  // Check authentication status
+  // Buttons
+  const loginBtn = document.getElementById('login-btn');
+  const editDetailsBtn = document.getElementById('edit-details-btn');
+  const copyBtn = document.getElementById('copy-btn');
+  const saveBtn = document.getElementById('save-btn');
+  const cancelEditBtn = document.getElementById('cancel-edit-btn');
+  const updateBtn = document.getElementById('update-btn');
+  
+  // Initialize popup
   checkAuthenticationStatus();
-  
-  // Get current tab information
   getCurrentTabInfo();
   
   // Event listeners
-  saveButton.addEventListener('click', saveReference);
-  editButton.addEventListener('click', toggleEditMode);
-  loginLink.addEventListener('click', openLoginPage);
-  
-  // Input event listeners for live preview update
-  const formInputs = [titleInput, authorInput, publicationInput, dateAccessedInput, urlInput];
-  formInputs.forEach(input => {
-    input.addEventListener('input', updateCitationPreview);
+  loginBtn.addEventListener('click', openLoginPage);
+  editDetailsBtn.addEventListener('click', toggleEditMode);
+  copyBtn.addEventListener('click', () => {
+    navigator.clipboard.writeText(citationBox.textContent)
+      .then(() => {
+        updateStatus('Citation copied to clipboard!', 'success');
+      })
+      .catch(err => {
+        console.error('Failed to copy text: ', err);
+        updateStatus('Failed to copy citation', 'error');
+      });
+  });
+  saveBtn.addEventListener('click', saveReference);
+  cancelEditBtn.addEventListener('click', () => {
+    // Hide edit form and show main content
+    editForm.style.display = 'none';
+    mainContent.style.display = 'block';
+  });
+  referenceForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    // Update the citation with form values
+    updateCitationPreview();
+    
+    // Hide edit form and show main content
+    editForm.style.display = 'none';
+    mainContent.style.display = 'block';
   });
   
-  // Functions
+  // Check if the user is authenticated
   function checkAuthenticationStatus() {
-    // Check if user is logged in by retrieving auth token from storage
-    chrome.storage.sync.get(['authToken', 'userId'], function(result) {
-      if (result.authToken && result.userId) {
-        // User is authenticated
-        loginNoticeElement.style.display = 'none';
-        validateToken(result.authToken, result.userId);
+    // Update status UI
+    authStatus.className = 'status';
+    authStatus.innerHTML = '<div class="loading-spinner"></div><span class="status-message">Checking authentication...</span>';
+    
+    // Check with background script
+    chrome.runtime.sendMessage({ action: 'checkAuth' }, function(response) {
+      if (response.authenticated) {
+        // Get the token and validate it
+        validateToken(response.token, response.userId);
       } else {
-        // User is not authenticated
-        loginNoticeElement.style.display = 'block';
-        saveButton.disabled = true;
+        // Show login prompt
+        authStatus.style.display = 'none';
+        loginPrompt.style.display = 'block';
       }
     });
   }
   
+  // Validate token with the server
   function validateToken(token, userId) {
-    // Validate the token with the server
-    fetch('https://citeright.replit.app/api/validate-token', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ userId })
-    })
-    .then(response => response.json())
-    .then(data => {
-      if (!data.valid) {
-        // Token is invalid or expired
-        chrome.storage.sync.remove(['authToken', 'userId']);
-        loginNoticeElement.style.display = 'block';
-        saveButton.disabled = true;
-      }
-    })
-    .catch(error => {
-      console.error('Error validating token:', error);
-      // Show error but don't immediately log out in case of temporary server issues
-      statusMessage.textContent = 'Could not connect to CiteRight. Please try again.';
-      statusMessage.classList.add('error');
-    });
-  }
-  
-  function getCurrentTabInfo() {
-    chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-      const currentTab = tabs[0];
-      if (currentTab) {
-        // Set URL field
-        urlInput.value = currentTab.url;
+    chrome.runtime.sendMessage({
+      action: 'validateToken',
+      token: token,
+      userId: userId
+    }, function(response) {
+      if (response.valid) {
+        // Token is valid, update UI
+        authStatus.className = 'status success';
+        authStatus.innerHTML = '<span class="status-message">✓ Signed in as ' + response.user.email + '</span>';
         
-        // Extract metadata from page content
-        chrome.tabs.sendMessage(currentTab.id, {action: "extractMetadata"}, function(response) {
-          if (response && response.success) {
-            populateFields(response.metadata);
-            updateCitationPreview();
-            
-            // Show source info and citation preview
-            showElement(sourceInfoElement);
-            showElement(citePreviewElement);
-            updateStatus('Page information extracted successfully', 'success');
-          } else {
-            // Basic data if content script failed
-            titleInput.value = currentTab.title || '';
-            updateCitationPreview();
-            
-            // Show source info and citation preview with limited data
-            showElement(sourceInfoElement);
-            showElement(citePreviewElement);
-            updateStatus('Limited information available for this page', 'warning');
-          }
-        });
+        // Show main content
+        mainContent.style.display = 'block';
       } else {
-        updateStatus('Could not access page information', 'error');
+        // Token is invalid, show login prompt
+        authStatus.style.display = 'none';
+        loginPrompt.style.display = 'block';
       }
     });
   }
   
-  function populateFields(metadata) {
-    titleInput.value = metadata.title || '';
-    authorInput.value = metadata.authors || '';
-    publicationInput.value = metadata.publication || '';
-    // URL is already set
-  }
-  
-  function updateCitationPreview() {
-    // Generate citation preview based on form values
-    const title = titleInput.value;
-    const author = authorInput.value;
-    const publication = publicationInput.value;
-    const dateAccessed = formatDate(dateAccessedInput.value);
-    const url = urlInput.value;
-    
-    // Format citation according to NZLSG guidelines
-    let citation = '';
-    
-    if (author) {
-      citation += `${author} `;
-    }
-    
-    if (title) {
-      citation += `"${title}" `;
-    }
-    
-    if (publication) {
-      citation += `<em>${publication}</em> `;
-    }
-    
-    citation += `<span class="url">&lt;${url}&gt;</span> `;
-    citation += `accessed ${dateAccessed}`;
-    
-    citationText.innerHTML = citation;
-  }
-  
-  function formatDate(dateString) {
-    // Format date as day month year (e.g., 15 May 2023)
-    if (!dateString) return '';
-    
-    const date = new Date(dateString);
-    const options = { day: 'numeric', month: 'long', year: 'numeric' };
-    return date.toLocaleDateString('en-GB', options);
-  }
-  
-  function saveReference() {
-    // Disable save button during the process
-    saveButton.disabled = true;
-    updateStatus('Saving reference...', '');
-    
-    // Get form data
-    const referenceData = {
-      type: 'web',
-      title: titleInput.value,
-      authors: authorInput.value,
-      publication: publicationInput.value,
-      dateAccessed: dateAccessedInput.value,
-      url: urlInput.value
-    };
-    
-    // Get authentication token from storage
-    chrome.storage.sync.get(['authToken', 'userId'], function(result) {
-      if (!result.authToken || !result.userId) {
-        updateStatus('Please log in to save references', 'error');
-        loginNoticeElement.style.display = 'block';
-        saveButton.disabled = false;
-        return;
-      }
+  // Get information about the current tab
+  function getCurrentTabInfo() {
+    chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
+      const currentTab = tabs[0];
       
-      // Send data to CiteRight API
-      fetch('https://citeright.replit.app/api/references', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${result.authToken}`
-        },
-        body: JSON.stringify({
-          userId: result.userId,
-          reference: referenceData
-        })
-      })
-      .then(response => {
-        if (!response.ok) {
-          throw new Error('Network response was not ok');
+      // Update URL display
+      pageUrl.textContent = currentTab.url;
+      refUrl.value = currentTab.url;
+      
+      // Update title display
+      pageTitle.textContent = currentTab.title;
+      refTitle.value = currentTab.title;
+      
+      // Extract metadata from the page
+      chrome.tabs.sendMessage(currentTab.id, { action: 'getPageMetadata' }, function(response) {
+        if (response && response.success) {
+          // Populate UI with metadata
+          populateFields(response.metadata);
+        } else {
+          // If content script doesn't respond or return data, still update citation
+          updateCitationPreview();
         }
-        return response.json();
-      })
-      .then(data => {
-        updateStatus('Reference saved successfully!', 'success');
-        
-        // Enable save button after short delay
-        setTimeout(() => {
-          saveButton.disabled = false;
-          saveButton.textContent = 'Saved ✓';
-        }, 1000);
-      })
-      .catch(error => {
-        console.error('Error saving reference:', error);
-        updateStatus('Error saving reference. Please try again.', 'error');
-        saveButton.disabled = false;
       });
     });
   }
   
+  // Populate fields with extracted metadata
+  function populateFields(metadata) {
+    if (metadata.title) {
+      pageTitle.textContent = metadata.title;
+      refTitle.value = metadata.title;
+    }
+    
+    if (metadata.authors && metadata.authors.length > 0) {
+      const authorText = metadata.authors.join(', ');
+      pageAuthor.textContent = authorText;
+      refAuthor.value = authorText;
+    }
+    
+    if (metadata.publication) {
+      pagePublication.textContent = metadata.publication;
+      refPublication.value = metadata.publication;
+    }
+    
+    if (metadata.date) {
+      const formattedDate = formatDate(metadata.date);
+      pageDate.textContent = formattedDate;
+      refDate.value = formattedDate;
+    }
+    
+    // Update citation preview with the new metadata
+    updateCitationPreview();
+  }
+  
+  // Update the citation preview
+  function updateCitationPreview() {
+    // Get current reference data
+    const referenceData = {
+      type: editForm.style.display === 'block' ? refType.value : 'web',
+      metadata: {
+        title: editForm.style.display === 'block' ? refTitle.value : pageTitle.textContent,
+        author: editForm.style.display === 'block' ? refAuthor.value : pageAuthor.textContent,
+        publication: editForm.style.display === 'block' ? refPublication.value : pagePublication.textContent,
+        date: editForm.style.display === 'block' ? refDate.value : pageDate.textContent,
+        url: editForm.style.display === 'block' ? refUrl.value : pageUrl.textContent
+      }
+    };
+    
+    // Show loading state
+    citationBox.innerHTML = 'Generating citation...';
+    
+    // Request formatted citation from background
+    chrome.runtime.sendMessage({
+      action: 'formatCitation',
+      reference: referenceData
+    }, function(response) {
+      if (response && response.success) {
+        citationBox.textContent = response.citation;
+      } else {
+        // Fallback to basic citation if error
+        const basicCitation = `${referenceData.metadata.author || 'Unknown Author'} "${referenceData.metadata.title}" ${referenceData.metadata.publication ? `${referenceData.metadata.publication}, ` : ''}${referenceData.metadata.date || 'n.d.'} <${referenceData.metadata.url}>`;
+        
+        citationBox.textContent = basicCitation;
+      }
+    });
+  }
+  
+  // Format date to YYYY-MM-DD
+  function formatDate(dateString) {
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date)) {
+        return dateString; // Return original if parsing fails
+      }
+      
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      
+      return `${year}-${month}-${day}`;
+    } catch (e) {
+      console.error('Error formatting date:', e);
+      return dateString;
+    }
+  }
+  
+  // Save reference to CiteRight
+  function saveReference() {
+    // Disable save button to prevent multiple clicks
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = 'Saving...';
+    
+    // Get current reference data
+    const referenceData = {
+      type: editForm.style.display === 'block' ? refType.value : 'web',
+      title: editForm.style.display === 'block' ? refTitle.value : pageTitle.textContent,
+      sourceUrl: editForm.style.display === 'block' ? refUrl.value : pageUrl.textContent,
+      notes: editForm.style.display === 'block' ? refNotes.value : '',
+      metadata: {
+        author: editForm.style.display === 'block' ? refAuthor.value : pageAuthor.textContent,
+        website: editForm.style.display === 'block' ? refPublication.value : pagePublication.textContent,
+        publishedDate: editForm.style.display === 'block' ? refDate.value : pageDate.textContent,
+        url: editForm.style.display === 'block' ? refUrl.value : pageUrl.textContent
+      }
+    };
+    
+    // Send save request to background script
+    chrome.runtime.sendMessage({
+      action: 'saveReference',
+      reference: referenceData
+    }, function(response) {
+      // Re-enable save button
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = 'Save to CiteRight';
+      
+      if (response && response.success) {
+        updateStatus('Reference saved successfully!', 'success');
+      } else {
+        updateStatus(response.message || 'Failed to save reference', 'error');
+      }
+    });
+  }
+  
+  // Toggle between view and edit modes
   function toggleEditMode() {
-    const isEditing = !titleInput.readOnly;
-    
-    // Toggle readonly state for all inputs except URL
-    titleInput.readOnly = !isEditing;
-    authorInput.readOnly = !isEditing;
-    publicationInput.readOnly = !isEditing;
-    dateAccessedInput.readOnly = !isEditing;
-    
-    // URL is always readonly
-    
-    // Update button text
-    editButton.textContent = isEditing ? 'Done Editing' : 'Edit Details';
-    
-    // Update focus
-    if (!isEditing) {
-      titleInput.focus();
-    }
-  }
-  
-  function openLoginPage() {
-    // Open CiteRight login page in a new tab
-    chrome.tabs.create({ url: 'https://citeright.replit.app/login' });
-  }
-  
-  function updateStatus(message, type) {
-    statusMessage.textContent = message;
-    statusMessage.className = 'status-message';
-    
-    if (type === 'success') {
-      statusMessage.classList.add('success');
-      loadingSpinner.style.display = 'none';
-    } else if (type === 'error') {
-      statusMessage.classList.add('error');
-      loadingSpinner.style.display = 'none';
-    } else if (type === 'warning') {
-      statusMessage.classList.add('warning');
-      loadingSpinner.style.display = 'none';
+    if (editForm.style.display === 'none' || editForm.style.display === '') {
+      // Switch to edit mode
+      mainContent.style.display = 'none';
+      editForm.style.display = 'block';
+      
+      // Populate form with current values
+      refTitle.value = pageTitle.textContent;
+      refAuthor.value = pageAuthor.textContent;
+      refPublication.value = pagePublication.textContent;
+      refDate.value = pageDate.textContent;
+      refUrl.value = pageUrl.textContent;
     } else {
-      loadingSpinner.style.display = 'block';
+      // Switch back to view mode
+      editForm.style.display = 'none';
+      mainContent.style.display = 'block';
     }
   }
   
-  function showElement(element) {
-    element.style.display = 'block';
+  // Open login page
+  function openLoginPage() {
+    chrome.runtime.sendMessage({ action: 'openLogin' });
+  }
+  
+  // Update status message
+  function updateStatus(message, type = '') {
+    authStatus.style.display = 'flex';
+    authStatus.className = 'status ' + type;
+    authStatus.innerHTML = `<span class="status-message">${message}</span>`;
+    
+    // Hide status after 3 seconds for success/error messages
+    if (type === 'success' || type === 'error') {
+      setTimeout(() => {
+        if (authStatus.textContent.includes(message)) {
+          authStatus.style.display = 'none';
+        }
+      }, 3000);
+    }
   }
 });
