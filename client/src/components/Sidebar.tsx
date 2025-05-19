@@ -13,7 +13,8 @@ import {
   Scroll, 
   Newspaper, 
   Globe,
-  FileText
+  FileText,
+  Chrome
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { 
@@ -133,6 +134,19 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             >
               <Book className="h-5 w-5" />
               <span>NZLSG Guide</span>
+            </button>
+          </li>
+          <li>
+            <button
+              onClick={() => handleNavigation("/extension")}
+              className={cn(
+                "flex items-center w-full p-2 space-x-3 rounded-md",
+                isActive("/extension") ? "bg-secondary" : "hover:bg-secondary"
+              )}
+            >
+              <Chrome className="h-5 w-5" />
+              <span>Browser Extension</span>
+              <Badge className="ml-1" variant="outline">New</Badge>
             </button>
           </li>
         </ul>

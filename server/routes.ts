@@ -14,6 +14,7 @@ import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { formatCitation as formatCitationFromModule } from "./citation";
 import { validateReference, identifyCommonErrors } from "./citation-errors";
+import { validateExtensionToken, extensionLogin, refreshExtensionToken, saveExtensionReference } from "./extension-routes";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // API routes prefix
@@ -343,6 +344,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }));
 
+  // Extension API endpoints
+  
+  // POST /api/auth/extension-login - Handle extension login
+  app.post(`${apiPrefix}/auth/extension-login`, handleErrors(async (req, res) => {
+    await extensionLogin(req, res);
+  }));
+  
+  // POST /api/auth/validate-token - Validate extension token
+  app.post(`${apiPrefix}/auth/validate-token`, handleErrors(async (req, res) => {
+    await validateExtensionToken(req, res);
+  }));
+  
+  // POST /api/auth/refresh-token - Refresh extension token
+  app.post(`${apiPrefix}/auth/refresh-token`, handleErrors(async (req, res) => {
+    await refreshExtensionToken(req, res);
+  }));
+  
+  // POST /api/references/extension - Save reference from extension
+  app.post(`${apiPrefix}/references/extension`, handleErrors(async (req, res) => {
+    await saveExtensionReference(req, res);
+  }));
+  
+  // GET /api/extension/download - Download the extension package
+  app.get(`${apiPrefix}/extension/download`, (req, res) => {
+    const extensionPath = './extension/dist/citeright-extension.zip';
+    res.download(extensionPath, 'citeright-extension.zip', (err) => {
+      if (err) {
+        console.error("Error downloading extension:", err);
+        res.status(500).json({ message: "Error downloading extension" });
+      }
+    });
+  });
+  
   // GET /api/stats - Get statistics
   app.get(`${apiPrefix}/stats`, handleErrors(async (req, res) => {
     const references = await storage.getAllReferences();

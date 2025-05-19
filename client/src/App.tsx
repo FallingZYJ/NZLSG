@@ -13,6 +13,7 @@ import Pricing from "@/pages/Pricing";
 import CreateDocument from "@/pages/CreateDocument";
 import MyDocuments from "@/pages/MyDocuments";
 import Login from "@/pages/Login";
+import BrowserExtension from "@/pages/BrowserExtension";
 import { useAuth } from "@/hooks/useAuth";
 import { Toaster } from "@/components/ui/toaster";
 import { Loader2 } from "lucide-react";
@@ -49,6 +50,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/guide" component={Guide} />
+      <Route path="/extension" component={BrowserExtension} />
       
       {/* Protected routes */}
       <Route path="/">

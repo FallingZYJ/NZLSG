@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CiteRight</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <img src="icons/icon48.png" alt="CiteRight Logo" class="logo">
+      <h1>CiteRight</h1>
+    </div>
+    
+    <div class="status" id="status">
+      <div class="loading-spinner" id="loading-spinner"></div>
+      <p id="status-message">Analyzing page...</p>
+    </div>
+    
+    <div class="source-info" id="source-info">
+      <div class="form-group">
+        <label for="title">Title</label>
+        <input type="text" id="title" class="form-input">
+      </div>
+      
+      <div class="form-group">
+        <label for="author">Author(s)</label>
+        <input type="text" id="author" class="form-input">
+      </div>
+      
+      <div class="form-group">
+        <label for="publication">Publication</label>
+        <input type="text" id="publication" class="form-input">
+      </div>
+      
+      <div class="form-group">
+        <label for="dateAccessed">Date Accessed</label>
+        <input type="date" id="dateAccessed" class="form-input">
+      </div>
+      
+      <div class="form-group">
+        <label for="url">URL</label>
+        <input type="text" id="url" class="form-input" readonly>
+      </div>
+    </div>
+    
+    <div class="cite-preview" id="cite-preview">
+      <h3>Citation Preview</h3>
+      <div class="citation-box" id="citation-text"></div>
+    </div>
+    
+    <div class="actions">
+      <button id="save-btn" class="btn primary">Save to CiteRight</button>
+      <button id="edit-btn" class="btn secondary">Edit Details</button>
+    </div>
+    
+    <div class="login-notice" id="login-notice">
+      <p>Please <a href="#" id="login-link">log in to CiteRight</a> to save references.</p>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
