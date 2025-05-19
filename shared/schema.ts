@@ -13,7 +13,7 @@ export const sessions = pgTable(
 );
 
 // Enum for subscription types
-export const subscriptionTypeEnum = pgEnum('subscription_type', ['monthly', 'annual', 'student']);
+export const subscriptionTypeEnum = pgEnum('subscription_type', ['free', 'monthly', 'annual', 'student']);
 
 // User model with subscription data
 export const users = pgTable("users", {
@@ -109,6 +109,7 @@ export const caseSchema = z.object({
     caseNumber: z.string().min(1, "Case number is required"),
     reportSeries: z.string().optional(),
     volumePage: z.string().optional(),
+    pinpoint: z.string().optional(), // For paragraph, page or section references
   }),
 });
 

@@ -63,8 +63,8 @@ async function upsertUser(
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
-    subscriptionType: "free", // Default to free subscription
-    subscriptionExpiresAt: calculateTrialEndDate(), // 20-day free trial
+    subscription: "free", // Default to free subscription
+    subscriptionExpiryDate: calculateTrialEndDate(), // 20-day free trial
   });
 }
 
@@ -223,7 +223,7 @@ export const hasActiveSubscription: RequestHandler = async (req, res, next) => {
 
   // Check if subscription is active (not expired)
   const now = new Date();
-  const expiresAt = dbUser.subscriptionExpiresAt ? new Date(dbUser.subscriptionExpiresAt) : null;
+  const expiresAt = dbUser.subscriptionExpiryDate ? new Date(dbUser.subscriptionExpiryDate) : null;
   
   if (!expiresAt || expiresAt < now) {
     return res.status(403).json({ 

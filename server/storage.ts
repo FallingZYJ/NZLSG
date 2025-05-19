@@ -7,6 +7,10 @@ export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  updateUserSubscription(userId: string, subscriptionData: { 
+    subscriptionType: string; 
+    subscriptionExpiresAt: Date 
+  }): Promise<User>;
   
   // Reference methods
   getAllReferences(userId?: string): Promise<Reference[]>;
@@ -31,18 +35,48 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    // Set default trial period (20 days free) for new users
+    const now = new Date();
+    const trialEndDate = new Date(now);
+    trialEndDate.setDate(now.getDate() + 20);
+    
+    // Add default subscription data if not provided
+    const userWithDefaults = {
+      ...userData,
+      subscription: userData.subscription || 'free',
+      subscriptionExpiryDate: userData.subscriptionExpiryDate || trialEndDate,
+    };
+    
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values(userWithDefaults)
       .onConflictDoUpdate({
         target: users.id,
         set: {
-          ...userData,
+          ...userWithDefaults,
           updatedAt: new Date(),
         },
       })
       .returning();
     return user;
+  }
+  
+  async updateUserSubscription(userId: string, subscriptionData: { 
+    subscriptionType: string; 
+    subscriptionExpiresAt: Date 
+  }): Promise<User> {
+    // Update user's subscription information
+    const [updatedUser] = await db
+      .update(users)
+      .set({
+        subscription: subscriptionData.subscriptionType as any, // Cast to enum type
+        subscriptionExpiryDate: subscriptionData.subscriptionExpiresAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    
+    return updatedUser;
   }
 
   // Reference methods
