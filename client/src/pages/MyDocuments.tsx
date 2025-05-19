@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlusCircle, FileText, Edit, Trash2 } from "lucide-react";
@@ -8,11 +8,11 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
 export default function MyDocuments() {
-  const [_, navigate] = useNavigate();
+  const [_, navigate] = useLocation();
   const { toast } = useToast();
   const [isDeleting, setIsDeleting] = useState<number | null>(null);
 
-  const { data: documents, isLoading, refetch } = useQuery({
+  const { data: documents = [], isLoading, refetch } = useQuery({
     queryKey: ["/api/documents"],
   });
 
@@ -57,7 +57,7 @@ export default function MyDocuments() {
         <div className="flex justify-center py-8">
           <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
         </div>
-      ) : documents && documents.length > 0 ? (
+      ) : documents.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {documents.map((doc: any) => (
             <Card key={doc.id} className="flex flex-col h-full">

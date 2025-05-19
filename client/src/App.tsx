@@ -10,6 +10,8 @@ import MyReferences from "@/pages/MyReferences";
 import Export from "@/pages/Export";
 import Guide from "@/pages/Guide";
 import Pricing from "@/pages/Pricing";
+import CreateDocument from "@/pages/CreateDocument";
+import MyDocuments from "@/pages/MyDocuments";
 
 function Router() {
   return (
@@ -21,6 +23,8 @@ function Router() {
         <Route path="/export" component={Export} />
         <Route path="/guide" component={Guide} />
         <Route path="/pricing" component={Pricing} />
+        <Route path="/create-document" component={CreateDocument} />
+        <Route path="/my-documents" component={MyDocuments} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>

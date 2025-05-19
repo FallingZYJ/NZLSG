@@ -27,12 +27,12 @@ export function getSession() {
   const pgStore = connectPg(session);
   const sessionStore = new pgStore({
     conString: process.env.DATABASE_URL,
-    createTableIfMissing: false,
+    createTableIfMissing: true,
     ttl: sessionTtl,
     tableName: "sessions",
   });
   return session({
-    secret: process.env.SESSION_SECRET!,
+    secret: process.env.SESSION_SECRET || "your-secret-key",
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
@@ -57,18 +57,22 @@ function updateUserSession(
 async function upsertUser(
   claims: any,
 ) {
-  await storage.upsertUser({
+  return await storage.upsertUser({
     id: claims["sub"],
     email: claims["email"],
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
-    trialStartDate: new Date(),
-    trialDaysLeft: 20, // Default 20-day trial
-    subscription: null,
-    subscriptionExpiryDate: null,
-    isStudent: false,
+    subscriptionType: "free", // Default to free subscription
+    subscriptionExpiresAt: calculateTrialEndDate(), // 20-day free trial
   });
+}
+
+// Calculate the end date of the 20-day free trial
+function calculateTrialEndDate(): Date {
+  const trialEndDate = new Date();
+  trialEndDate.setDate(trialEndDate.getDate() + 20);
+  return trialEndDate;
 }
 
 export async function setupAuth(app: Express) {
@@ -85,7 +89,8 @@ export async function setupAuth(app: Express) {
   ) => {
     const user = {};
     updateUserSession(user, tokens);
-    await upsertUser(tokens.claims());
+    const dbUser = await upsertUser(tokens.claims());
+    Object.assign(user, { dbUser });
     verified(null, user);
   };
 
@@ -130,6 +135,49 @@ export async function setupAuth(app: Express) {
       );
     });
   });
+
+  // Subscription endpoint for updating subscription type
+  app.post("/api/update-subscription", isAuthenticated, async (req, res) => {
+    try {
+      const { subscriptionType } = req.body;
+      const userId = req.user?.claims?.sub;
+      
+      if (!userId) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+
+      if (!["monthly", "annual", "student", "free"].includes(subscriptionType)) {
+        return res.status(400).json({ message: "Invalid subscription type" });
+      }
+
+      // Calculate expiration date based on subscription type
+      let expiresAt = new Date();
+      switch (subscriptionType) {
+        case "monthly":
+          expiresAt.setMonth(expiresAt.getMonth() + 1);
+          break;
+        case "annual":
+          expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+          break;
+        case "student":
+          expiresAt.setMonth(expiresAt.getMonth() + 1);
+          break;
+        case "free":
+          expiresAt.setDate(expiresAt.getDate() + 20);
+          break;
+      }
+
+      const updatedUser = await storage.updateUserSubscription(userId, {
+        subscriptionType,
+        subscriptionExpiresAt: expiresAt
+      });
+
+      res.json({ success: true, user: updatedUser });
+    } catch (error) {
+      console.error("Error updating subscription:", error);
+      res.status(500).json({ message: "Failed to update subscription" });
+    }
+  });
 }
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
@@ -157,4 +205,33 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
   } catch (error) {
     return res.redirect("/api/login");
   }
+};
+
+// Middleware to check if user has active subscription
+export const hasActiveSubscription: RequestHandler = async (req, res, next) => {
+  const user = req.user as any;
+  
+  if (!req.isAuthenticated() || !user.dbUser) {
+    return res.status(401).json({ message: "Please log in to access this feature" });
+  }
+
+  const dbUser = await storage.getUser(user.claims.sub);
+  
+  if (!dbUser) {
+    return res.status(401).json({ message: "User not found" });
+  }
+
+  // Check if subscription is active (not expired)
+  const now = new Date();
+  const expiresAt = dbUser.subscriptionExpiresAt ? new Date(dbUser.subscriptionExpiresAt) : null;
+  
+  if (!expiresAt || expiresAt < now) {
+    return res.status(403).json({ 
+      message: "Your subscription has expired. Please update your subscription to access this feature.",
+      subscriptionRequired: true
+    });
+  }
+
+  // User has active subscription, continue
+  next();
 };
