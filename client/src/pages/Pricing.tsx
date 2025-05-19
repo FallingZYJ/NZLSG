@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
 import { Check, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth, type AuthUser } from "@/hooks/useAuth";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { 
   Dialog, 
@@ -30,6 +30,7 @@ export default function Pricing() {
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [studentVerified, setStudentVerified] = useState(false);
   const { user } = useAuth();
+  const isUserVerified = user?.studentVerified || studentVerified;
 
   const handleStudentFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -80,7 +81,7 @@ export default function Pricing() {
   
   // Calculate discounted prices
   const getDiscountedPrice = (originalPrice: number) => {
-    if (studentVerified || user?.studentVerified) {
+    if (isUserVerified) {
       return (originalPrice * 0.85).toFixed(2); // 15% discount
     }
     return originalPrice.toFixed(2);
@@ -185,13 +186,13 @@ export default function Pricing() {
           <CardContent>
             <div className="text-3xl font-bold mb-1">
               ${getDiscountedPrice(8)}/month
-              {(studentVerified || user?.studentVerified) && (
+              {isUserVerified && (
                 <span className="text-sm text-green-600 ml-2 font-normal">
                   (15% off)
                 </span>
               )}
             </div>
-            {(studentVerified || user?.studentVerified) && (
+            {isUserVerified && (
               <div className="text-base line-through text-muted-foreground mb-2">$8/month</div>
             )}
             <ul className="space-y-2 mt-4">
@@ -235,13 +236,13 @@ export default function Pricing() {
           <CardContent>
             <div className="text-3xl font-bold mb-1">
               ${getDiscountedPrice(58)}/year
-              {(studentVerified || user?.studentVerified) && (
+              {isUserVerified && (
                 <span className="text-sm text-green-600 ml-2 font-normal">
                   (15% off)
                 </span>
               )}
             </div>
-            {(studentVerified || user?.studentVerified) && (
+            {isUserVerified && (
               <div className="text-base line-through text-muted-foreground mb-2">$58/year</div>
             )}
             <ul className="space-y-2 mt-4">
@@ -259,7 +260,7 @@ export default function Pricing() {
               </li>
               <li className="flex items-start">
                 <Check className="h-5 w-5 mr-2 text-green-500 flex-shrink-0" />
-                <span>Save {studentVerified || user?.studentVerified ? "$45" : "$38"} compared to monthly</span>
+                <span>Save {isUserVerified ? "$45" : "$38"} compared to monthly</span>
               </li>
             </ul>
           </CardContent>
@@ -304,7 +305,20 @@ export default function Pricing() {
               Enter your student details to verify your status and receive a 15% discount on all paid plans.
             </SheetDescription>
           </SheetHeader>
-          <form onSubmit={handleStudentVerification} className="space-y-4 pt-4">
+          
+          <div className="my-6 p-4 bg-blue-50 rounded-md border border-blue-200">
+            <h3 className="text-sm font-medium text-blue-800 mb-2">
+              Student benefits include:
+            </h3>
+            <ul className="text-sm text-blue-700 space-y-1 list-disc list-inside">
+              <li>15% discount on all subscription plans</li>
+              <li>Monthly plan reduced from $8.00 to $6.80</li>
+              <li>Annual plan reduced from $58.00 to $49.30</li>
+              <li>All premium citation features at student-friendly prices</li>
+            </ul>
+          </div>
+          
+          <form onSubmit={handleStudentVerification} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="studentId">Student ID</Label>
               <Input
@@ -327,7 +341,13 @@ export default function Pricing() {
                 required
               />
             </div>
-            <div className="pt-4 flex justify-end space-x-2">
+            
+            <div className="text-xs text-gray-500 mt-2 mb-4">
+              <p>* Your student information will only be used to verify your eligibility for student discounts.</p>
+              <p>* Verification is usually processed immediately.</p>
+            </div>
+            
+            <div className="pt-2 flex justify-end space-x-2">
               <Button variant="outline" type="button" onClick={() => setShowStudentVerification(false)}>
                 Cancel
               </Button>
@@ -348,16 +368,56 @@ export default function Pricing() {
               {selectedPlan === "free"
                 ? "You're about to start your 20-day free trial of CiteRight."
                 : selectedPlan === "monthly"
-                ? "You're about to subscribe to the Monthly plan for $8/month."
-                : "You're about to subscribe to the Annual plan for $58/year."}
+                ? `You're about to subscribe to the Monthly plan.`
+                : `You're about to subscribe to the Annual plan.`}
             </DialogDescription>
           </DialogHeader>
+          
+          {selectedPlan && selectedPlan !== "free" && (
+            <div className="py-4">
+              <div className="flex justify-between items-center py-2 border-b">
+                <span className="font-medium">Plan:</span>
+                <span>{selectedPlan === "monthly" ? "Monthly" : "Annual"}</span>
+              </div>
+              
+              <div className="flex justify-between items-center py-2 border-b">
+                <span className="font-medium">Regular price:</span>
+                <span>${selectedPlan === "monthly" ? "8.00" : "58.00"}</span>
+              </div>
+              
+              {(studentVerified || user?.studentVerified) && (
+                <div className="flex justify-between items-center py-2 border-b text-green-600">
+                  <span className="font-medium">Student discount (15%):</span>
+                  <span>-${selectedPlan === "monthly" ? "1.20" : "8.70"}</span>
+                </div>
+              )}
+              
+              <div className="flex justify-between items-center py-2 font-semibold">
+                <span>Total due {selectedPlan === "monthly" ? "monthly" : "annually"}:</span>
+                <span>
+                  ${(studentVerified || user?.studentVerified)
+                      ? (selectedPlan === "monthly" ? "6.80" : "49.30")
+                      : (selectedPlan === "monthly" ? "8.00" : "58.00")
+                  }
+                </span>
+              </div>
+              
+              <div className="text-sm text-muted-foreground mt-2">
+                Your citation generation features will be available immediately after confirming.
+              </div>
+            </div>
+          )}
+          
           <DialogFooter className="flex flex-col sm:flex-row sm:justify-end gap-2">
             <Button variant="outline" onClick={() => setShowSubscriptionConfirmation(false)}>
               Cancel
             </Button>
             <Button onClick={confirmSubscription} disabled={isSubmitting}>
-              {isSubmitting ? "Processing..." : "Confirm"}
+              {isSubmitting 
+               ? "Processing..." 
+               : selectedPlan === "free" 
+                 ? "Start Free Trial" 
+                 : "Subscribe Now"}
             </Button>
           </DialogFooter>
         </DialogContent>
