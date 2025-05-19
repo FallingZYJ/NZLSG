@@ -254,8 +254,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }));
 
-  // Simplified auth endpoint to get current user status
-  app.get(`${apiPrefix}/auth/user`, (req, res) => {
+  // Auth endpoint to get current user status
+  app.get(`${apiPrefix}/auth/user`, handleErrors(async (req, res) => {
     // For demo purposes, always return an authenticated user
     // In a production app, we would check req.isAuthenticated()
     const mockUser = {
@@ -274,7 +274,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
     
     res.json(mockUser);
-  });
+  }));
+  
+  // Student verification endpoint
+  app.post(`${apiPrefix}/verify-student`, handleErrors(async (req, res) => {
+    const { studentId, school } = req.body;
+    
+    if (!studentId || !school) {
+      return res.status(400).json({ message: "Student ID and school are required" });
+    }
+    
+    // In a real implementation, this would verify against a database
+    // For this demo, we'll always approve
+    
+    // Return success with discount information
+    res.json({ 
+      success: true, 
+      message: "Student status verified. You now qualify for a 15% discount!",
+      discount: 15,
+      studentVerified: true
+    });
+  }));
+  
+  // Update subscription endpoint
+  app.post(`${apiPrefix}/update-subscription`, handleErrors(async (req, res) => {
+    const { subscriptionType } = req.body;
+    
+    if (!subscriptionType || !["free", "monthly", "annual", "student"].includes(subscriptionType)) {
+      return res.status(400).json({ message: "Invalid subscription type" });
+    }
+    
+    // Calculate subscription expiry date
+    let expiryDate = new Date();
+    let basePrice = 0;
+    let discountedPrice = 0;
+    
+    switch (subscriptionType) {
+      case "free":
+        expiryDate.setDate(expiryDate.getDate() + 20); // 20 days trial
+        basePrice = 0;
+        discountedPrice = 0;
+        break;
+      case "monthly":
+        expiryDate.setMonth(expiryDate.getMonth() + 1); // 1 month
+        basePrice = 8;
+        discountedPrice = 6.80; // 15% discount
+        break;
+      case "annual":
+        expiryDate.setFullYear(expiryDate.getFullYear() + 1); // 1 year
+        basePrice = 58;
+        discountedPrice = 49.30; // 15% discount
+        break;
+      case "student":
+        expiryDate.setMonth(expiryDate.getMonth() + 1); // 1 month
+        basePrice = 8;
+        discountedPrice = 6.80; // 15% discount
+        break;
+    }
+    
+    // In a real implementation, this would update the user in the database
+    res.json({
+      success: true,
+      message: `Subscription updated to ${subscriptionType}`,
+      subscription: subscriptionType,
+      expiryDate,
+      basePrice,
+      discountedPrice
+    });
+  }));
 
   // GET /api/stats - Get statistics
   app.get(`${apiPrefix}/stats`, handleErrors(async (req, res) => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
 import { Check, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { 
   Dialog, 
@@ -27,11 +28,20 @@ export default function Pricing() {
   });
   const [showSubscriptionConfirmation, setShowSubscriptionConfirmation] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [studentVerified, setStudentVerified] = useState(false);
+  const { user } = useAuth();
 
   const handleStudentFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setStudentFormData({ ...studentFormData, [name]: value });
   };
+
+  // Check if student status is already verified
+  useEffect(() => {
+    if (user?.studentVerified) {
+      setStudentVerified(true);
+    }
+  }, [user]);
 
   const handleStudentVerification = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +57,7 @@ export default function Pricing() {
           description: "You now qualify for a 15% discount on all subscription plans!",
           variant: "default",
         });
+        setStudentVerified(true);
         setShowStudentVerification(false);
       } else {
         const error = await response.json();
@@ -65,6 +76,14 @@ export default function Pricing() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+  
+  // Calculate discounted prices
+  const getDiscountedPrice = (originalPrice: number) => {
+    if (studentVerified || user?.studentVerified) {
+      return (originalPrice * 0.85).toFixed(2); // 15% discount
+    }
+    return originalPrice.toFixed(2);
   };
 
   const handleSubscription = async (subscriptionType: string) => {
@@ -164,8 +183,18 @@ export default function Pricing() {
             <CardDescription>For regular legal citation needs</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold mb-4">$8/month</div>
-            <ul className="space-y-2">
+            <div className="text-3xl font-bold mb-1">
+              ${getDiscountedPrice(8)}/month
+              {(studentVerified || user?.studentVerified) && (
+                <span className="text-sm text-green-600 ml-2 font-normal">
+                  (15% off)
+                </span>
+              )}
+            </div>
+            {(studentVerified || user?.studentVerified) && (
+              <div className="text-base line-through text-muted-foreground mb-2">$8/month</div>
+            )}
+            <ul className="space-y-2 mt-4">
               <li className="flex items-start">
                 <Check className="h-5 w-5 mr-2 text-green-500 flex-shrink-0" />
                 <span>Unlimited access to all citation tools</span>
@@ -204,8 +233,18 @@ export default function Pricing() {
             <CardDescription>For ongoing professional use</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold mb-4">$58/year</div>
-            <ul className="space-y-2">
+            <div className="text-3xl font-bold mb-1">
+              ${getDiscountedPrice(58)}/year
+              {(studentVerified || user?.studentVerified) && (
+                <span className="text-sm text-green-600 ml-2 font-normal">
+                  (15% off)
+                </span>
+              )}
+            </div>
+            {(studentVerified || user?.studentVerified) && (
+              <div className="text-base line-through text-muted-foreground mb-2">$58/year</div>
+            )}
+            <ul className="space-y-2 mt-4">
               <li className="flex items-start">
                 <Check className="h-5 w-5 mr-2 text-green-500 flex-shrink-0" />
                 <span>Everything in monthly plan</span>
@@ -220,7 +259,7 @@ export default function Pricing() {
               </li>
               <li className="flex items-start">
                 <Check className="h-5 w-5 mr-2 text-green-500 flex-shrink-0" />
-                <span>Save $38 compared to monthly</span>
+                <span>Save {studentVerified || user?.studentVerified ? "$45" : "$38"} compared to monthly</span>
               </li>
             </ul>
           </CardContent>
