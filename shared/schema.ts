@@ -77,18 +77,16 @@ export const ReferenceType = {
 
 export type ReferenceTypeValue = typeof ReferenceType[keyof typeof ReferenceType];
 
-// References model
+// References model - matches the actual database structure exactly
 export const references = pgTable("references", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").references(() => users.id),
   type: text("type").notNull(),
   title: text("title").notNull(),
   formattedCitation: text("formatted_citation").notNull(),
   sourceUrl: text("source_url"),
   notes: text("notes"),
   metadata: json("metadata").notNull(), // Store type-specific fields
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow()
 });
 
 export const baseReferenceSchema = {
@@ -195,7 +193,16 @@ export const insertReferenceMutationSchema = createInsertSchema(references)
   });
 
 export type InsertReference = z.infer<typeof insertReferenceMutationSchema>;
-export type Reference = typeof references.$inferSelect;
+
+// Base Reference type from database
+type BaseReference = typeof references.$inferSelect;
+
+// Extended Reference type with virtual fields needed by our application
+export type Reference = BaseReference & {
+  // Virtual fields not in database but needed for application compatibility 
+  updatedAt: Date | null;
+  userId: string | null;
+};
 
 export type CaseReference = z.infer<typeof caseSchema>;
 export type LegislationReference = z.infer<typeof legislationSchema>;

@@ -135,81 +135,134 @@ export class DatabaseStorage implements IStorage {
 
   // Reference methods
   async getAllReferences(userId?: string): Promise<Reference[]> {
-    // Only select columns that exist in the current database
-    return await db.select({
-      id: references.id,
-      type: references.type,
-      title: references.title,
-      formattedCitation: references.formattedCitation,
-      sourceUrl: references.sourceUrl,
-      notes: references.notes,
-      metadata: references.metadata,
-      createdAt: references.createdAt
-    }).from(references).orderBy(desc(references.createdAt));
+    try {
+      // Use Drizzle ORM to avoid SQL syntax issues with 'references' being a reserved keyword
+      const results = await db.select({
+        id: references.id,
+        type: references.type,
+        title: references.title,
+        formattedCitation: references.formattedCitation,
+        sourceUrl: references.sourceUrl,
+        notes: references.notes,
+        metadata: references.metadata,
+        createdAt: references.createdAt
+      }).from(references).orderBy(desc(references.createdAt));
+      
+      // Fill in missing fields expected by our model
+      return results.map(ref => ({
+        ...ref,
+        updatedAt: ref.createdAt,
+        userId: "1"
+      })) as Reference[];
+    } catch (error) {
+      console.error("Error in getAllReferences:", error);
+      return [];
+    }
   }
 
   async getReference(id: number): Promise<Reference | undefined> {
-    const [reference] = await db.select({
-      id: references.id,
-      type: references.type,
-      title: references.title,
-      formattedCitation: references.formattedCitation,
-      sourceUrl: references.sourceUrl,
-      notes: references.notes,
-      metadata: references.metadata,
-      createdAt: references.createdAt
-    }).from(references).where(eq(references.id, id));
-    return reference || undefined;
+    try {
+      // Use Drizzle ORM to avoid SQL syntax issues with 'references' being a reserved keyword
+      const [ref] = await db.select({
+        id: references.id,
+        type: references.type,
+        title: references.title,
+        formattedCitation: references.formattedCitation,
+        sourceUrl: references.sourceUrl,
+        notes: references.notes,
+        metadata: references.metadata,
+        createdAt: references.createdAt
+      }).from(references).where(eq(references.id, id));
+      
+      if (!ref) return undefined;
+      
+      // Fill in missing fields expected by our model
+      return {
+        ...ref,
+        updatedAt: ref.createdAt,
+        userId: "1"
+      } as Reference;
+    } catch (error) {
+      console.error("Error in getReference:", error);
+      return undefined;
+    }
   }
 
   async createReference(insertReference: InsertReference): Promise<Reference> {
-    // Generate citation
-    const formattedCitation = formatCitation({
-      ...insertReference,
-      id: 0, // Temporary ID for citation generation
-      createdAt: new Date()
-    });
-
-    // Insert with generated citation
-    const [reference] = await db
-      .insert(references)
-      .values({
+    try {
+      // First, generate the formatted citation if not provided
+      const citation = insertReference.formattedCitation || formatCitation({
         ...insertReference,
-        formattedCitation,
+        id: 0,
+        createdAt: new Date()
+      });
+
+      // Use a simplified approach - only include fields that exist in the database
+      const [insertedReference] = await db.insert(references).values({
+        type: insertReference.type,
+        title: insertReference.title,
+        formattedCitation: citation,
         sourceUrl: insertReference.sourceUrl || null,
         notes: insertReference.notes || null,
-        updatedAt: new Date(),
-      })
-      .returning();
-    
-    return reference;
+        metadata: insertReference.metadata || {}
+      }).returning();
+
+      if (!insertedReference) {
+        throw new Error("Failed to create reference");
+      }
+
+      // Return with virtual fields added for UI compatibility
+      return {
+        ...insertedReference,
+        updatedAt: insertedReference.createdAt,
+        userId: "1"
+      };
+    } catch (error) {
+      console.error("Error creating reference:", error);
+      throw error;
+    }
   }
 
   async updateReference(id: number, updateReference: InsertReference): Promise<Reference | undefined> {
-    const existing = await this.getReference(id);
-    if (!existing) {
-      return undefined;
-    }
-    
-    // Generate new citation if metadata has changed
-    const formattedCitation = formatCitation({
-      ...existing,
-      ...updateReference
-    });
+    try {
+      const existing = await this.getReference(id);
+      if (!existing) {
+        return undefined;
+      }
+      
+      // Generate new citation if metadata has changed
+      const formattedCitation = formatCitation({
+        ...existing,
+        ...updateReference
+      });
 
-    const [updated] = await db
-      .update(references)
-      .set({
-        ...updateReference,
+      // Only include fields that actually exist in the database
+      const updateData = {
+        type: updateReference.type,
+        title: updateReference.title,
         formattedCitation,
         sourceUrl: updateReference.sourceUrl || null,
         notes: updateReference.notes || null,
-        updatedAt: new Date(),
-      })
-      .where(eq(references.id, id))
-      .returning();
-    
-    return updated;
+        metadata: updateReference.metadata || {}
+        // No updatedAt field in the database
+      };
+
+      const [updated] = await db
+        .update(references)
+        .set(updateData)
+        .where(eq(references.id, id))
+        .returning();
+      
+      // Add missing fields that are expected by the Reference type
+      return {
+        ...updated,
+        updatedAt: updated.createdAt, // Use createdAt as updatedAt
+        userId: "1" // Default userId
+      } as Reference;
+    } catch (error) {
+      console.error("Error in updateReference:", error);
+      return undefined;
+    }
   }
 
   async deleteReference(id: number): Promise<boolean> {

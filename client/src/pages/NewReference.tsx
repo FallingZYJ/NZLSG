@@ -15,9 +15,19 @@ import { SaveIcon, CopyIcon, UndoIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 
+// Define the form data type to avoid any types
+interface FormData {
+  type: string;
+  title: string;
+  sourceUrl: string;
+  notes: string;
+  metadata: Record<string, any>;
+  formattedCitation: string;
+}
+
 export default function NewReference() {
-  const [selectedType, setSelectedType] = useState<ReferenceType>(ReferenceType.CASE);
-  const [formData, setFormData] = useState<any>({
+  const [selectedType, setSelectedType] = useState<string>(ReferenceType.CASE);
+  const [formData, setFormData] = useState<FormData>({
     type: ReferenceType.CASE,
     title: "",
     sourceUrl: "",
@@ -32,8 +42,16 @@ export default function NewReference() {
   // Create reference mutation
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
-      const response = await apiRequest("POST", "/api/references", data);
-      return response.json();
+      try {
+        console.log("Sending data:", JSON.stringify(data, null, 2));
+        const response = await apiRequest("POST", "/api/references", data);
+        const result = await response.json();
+        console.log("Response received:", result);
+        return result;
+      } catch (error) {
+        console.error("API error details:", error);
+        throw error;
+      }
     },
     onSuccess: () => {
       toast({
@@ -44,18 +62,19 @@ export default function NewReference() {
       queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
       navigate("/my-references");
     },
-    onError: (error) => {
+    onError: (error: Error) => {
+      console.error("Mutation error:", error);
       toast({
-        title: "Error",
-        description: `Failed to save reference: ${error.message}`,
+        title: "Error saving reference",
+        description: `${error.message}`,
         variant: "destructive",
       });
     }
   });
 
-  const handleTypeChange = (type: ReferenceType) => {
+  const handleTypeChange = (type: string) => {
     setSelectedType(type);
-    setFormData(prev => ({
+    setFormData((prev: FormData) => ({
       ...prev,
       type,
       metadata: {},
@@ -64,7 +83,7 @@ export default function NewReference() {
   };
 
   const handleFormChange = (newData: any) => {
-    setFormData(prev => ({
+    setFormData((prev: FormData) => ({
       ...prev,
       ...newData,
     }));
@@ -191,14 +210,15 @@ export default function NewReference() {
   };
 
   const handleReset = () => {
-    setFormData({
+    setFormData((prev: FormData) => ({
+      ...prev,
       type: selectedType,
       title: "",
       sourceUrl: "",
       notes: "",
       metadata: {},
       formattedCitation: ""
-    });
+    }));
     setPreview("");
   };
 
