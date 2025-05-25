@@ -37,13 +37,17 @@ function generateCaseCitation(reference: any): string {
     return "Missing required case information";
   }
   
-  let citation = `${metadata.caseName} [${metadata.year}] ${metadata.court} ${metadata.caseNumber}`;
+  let citation = `<i>${metadata.caseName}</i> [${metadata.year}] ${metadata.court} ${metadata.caseNumber}`;
   
   if (metadata.reportSeries && metadata.volumePage) {
-    citation += `, [${metadata.year}] ${metadata.volumePage}.`;
-  } else {
-    citation += ".";
+    citation += `, [${metadata.year}] ${metadata.volumePage}`;
   }
+  
+  if (metadata.pinpoint) {
+    citation += ` at [${metadata.pinpoint}]`;
+  }
+  
+  citation += ".";
   
   return citation;
 }

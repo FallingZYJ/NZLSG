@@ -46,7 +46,7 @@ function formatCaseCitation(reference: CaseReference): string {
   // Format court abbreviation using the abbreviation function
   const courtAbbr = abbreviateTitle(metadata.court, 'court');
   
-  let citation = `${metadata.caseName} [${metadata.year}] ${courtAbbr} ${metadata.caseNumber}`;
+  let citation = `<i>${metadata.caseName}</i> [${metadata.year}] ${courtAbbr} ${metadata.caseNumber}`;
   
   if (metadata.reportSeries && metadata.volumePage) {
     // Get report series abbreviation
@@ -56,7 +56,7 @@ function formatCaseCitation(reference: CaseReference): string {
   
   // Add pinpoint reference if available
   if (metadata.pinpoint) {
-    citation += ` at ${metadata.pinpoint}`;
+    citation += ` at [${metadata.pinpoint}]`;
   }
   
   citation += ".";
