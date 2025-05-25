@@ -126,17 +126,36 @@ document.addEventListener('DOMContentLoaded', function() {
         ? new Date(reference.createdAt).toLocaleDateString()
         : 'Unknown date';
       
-      // Reference content
-      referenceItem.innerHTML = `
-        <div class="reference-type">${formatReferenceType(reference.type)}</div>
-        <div class="reference-info">
-          <h3 class="reference-title">${reference.title}</h3>
-          <p class="reference-citation">${reference.formattedCitation}</p>
-          <div class="reference-meta">
-            <span class="reference-date">Saved on ${savedDate}</span>
-          </div>
-        </div>
-      `;
+      // Reference content - using safe DOM manipulation to prevent XSS
+      const typeDiv = document.createElement('div');
+      typeDiv.className = 'reference-type';
+      typeDiv.textContent = formatReferenceType(reference.type);
+      
+      const infoDiv = document.createElement('div');
+      infoDiv.className = 'reference-info';
+      
+      const titleH3 = document.createElement('h3');
+      titleH3.className = 'reference-title';
+      titleH3.textContent = reference.title;
+      
+      const citationP = document.createElement('p');
+      citationP.className = 'reference-citation';
+      citationP.textContent = reference.formattedCitation;
+      
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'reference-meta';
+      
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'reference-date';
+      dateSpan.textContent = `Saved on ${savedDate}`;
+      
+      metaDiv.appendChild(dateSpan);
+      infoDiv.appendChild(titleH3);
+      infoDiv.appendChild(citationP);
+      infoDiv.appendChild(metaDiv);
+      
+      referenceItem.appendChild(typeDiv);
+      referenceItem.appendChild(infoDiv);
       
       // Add click handler to show details modal
       referenceItem.addEventListener('click', () => showReferenceDetails(reference));
