@@ -40,3 +40,12 @@ args = "Package install"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Project"
+
+[rules]
+
+[rules.formatter]
+
+[rules.formatter.fileExtensions]
+
+[rules.formatter.fileExtensions.".tsx"]
+id = "module:nodejs-20/formatter:prettier"

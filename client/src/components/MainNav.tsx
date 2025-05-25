@@ -56,12 +56,7 @@ const mainNav: NavItem[] = [
     icon: Book,
     description: "Guide to using the New Zealand Law Style Guide",
   },
-  {
-    title: "Pricing",
-    href: "/pricing",
-    icon: PoundSterling,
-    description: "View pricing and subscription options",
-  }
+
 ];
 
 export function MainNav() {

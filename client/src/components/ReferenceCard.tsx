@@ -118,8 +118,11 @@ export default function ReferenceCard({ reference, onEdit, onDelete }: Reference
       <CardContent className="p-4">
         <div className="mb-4">
           <h4 className="text-sm font-semibold text-secondary mb-1">NZLSG Citation:</h4>
-          <div className="bg-neutral p-3 rounded-md font-serif text-sm">
-            <p>{reference.formattedCitation}</p>
+          <div className="bg-neutral-50 border p-3 rounded-md font-serif text-sm">
+            <div 
+              className="text-gray-900"
+              dangerouslySetInnerHTML={{ __html: reference.formattedCitation || 'Citation formatting error' }}
+            />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -22,11 +22,14 @@ export default function CitationPreview({
   
   return (
     <div className="space-y-2">
-      <div className="bg-neutral p-4 rounded-md font-serif mb-2">
+      <div className="bg-neutral-50 border p-4 rounded-md font-serif mb-2">
         {citation ? (
-          <div className="break-words" dangerouslySetInnerHTML={{ __html: formattedCitation || '' }} />
+          <div 
+            className="break-words text-gray-900" 
+            dangerouslySetInnerHTML={{ __html: formattedCitation || citation }} 
+          />
         ) : (
-          <p className="text-neutral-dark italic">
+          <p className="text-gray-500 italic">
             Complete the form to generate a citation preview
           </p>
         )}
