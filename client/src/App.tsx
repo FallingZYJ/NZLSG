@@ -9,7 +9,7 @@ import NewReference from "@/pages/NewReference";
 import MyReferences from "@/pages/MyReferences";
 import Export from "@/pages/Export";
 import Guide from "@/pages/Guide";
-import Pricing from "@/pages/Pricing";
+
 import CreateDocument from "@/pages/CreateDocument";
 import MyDocuments from "@/pages/MyDocuments";
 import Login from "@/pages/Login";
